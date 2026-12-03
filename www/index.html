@@ -1,0 +1,550 @@
+<!doctype html><html lang="zh-Hant-TW"><head><meta charset=utf8><title>台南咖啡地圖</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4a301c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="台南咖啡"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* 日間版：晴天的台南，彩色屋頂、白色道路、藍色水道；店家是咖啡色與金黃色的六芒星
+   Layout: 地圖滿版，左上計數板，右側（手機在下方）店家卡片，清單面板蓋在計數板位置 */
+:root{color-scheme:light;--sky:#d4e9f7;--ink:#1d2533;--mist:#586276;--line:rgba(29,44,78,.14);--panel:rgba(255,255,255,.9);--soft:rgba(29,44,78,.05);--gold:#b87900;--cafe:#8a6a00;--tea:#17785f;--cool:#1b67a8;--red:#cf3f3f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.5 "Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden}
+#map{position:fixed;inset:0;overflow:hidden;background:var(--sky)}
+.lm{position:absolute;left:0;top:0;font-size:12px;font-weight:700;color:#24324d;letter-spacing:.04em;white-space:nowrap;padding:2px 9px;border:1px solid rgba(36,50,77,.25);border-radius:999px;background:rgba(255,255,255,.88);box-shadow:0 2px 6px rgba(30,50,90,.18);pointer-events:none;will-change:transform}
+.lm.road,.lm.river{background:none;border:0;box-shadow:none;padding:0 2px;font-size:11px;letter-spacing:.08em;transform-origin:50% 50%;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff}
+.lm.road{color:#4d4637}
+.lm.river{color:#1f66a6;letter-spacing:.3em}
+.lm.temple{color:#8a1f1f;border-color:rgba(138,31,31,.35);background:rgba(255,243,238,.93)}
+.lm.market{color:#a14a00;border-color:rgba(214,110,0,.45);background:rgba(255,244,224,.95);font-weight:800}
+.lm.market::before{content:'● ';font-size:9px;color:#e07800}
+.lm.park{color:#2c6a2c;border-color:rgba(44,106,44,.35);background:rgba(241,250,236,.92)}
+.lm.big{font-size:13px}
+.selring{position:absolute;left:0;top:0;border:3px solid var(--cool);border-radius:50%;pointer-events:none;box-shadow:0 0 0 3px rgba(255,255,255,.85)}
+#mode{position:fixed;right:14px;bottom:34px;z-index:3;font:inherit;font-size:14px;font-weight:700;color:var(--ink);min-height:44px;padding:0 16px;border-radius:999px;cursor:pointer}
+#mode[aria-pressed=true]{color:var(--cool)}
+@media(min-width:760px){#mode{right:auto;left:368px;top:14px;bottom:auto}}
+.geoNote{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:7;background:rgba(29,37,51,.92);color:#fff;font-size:13px;padding:8px 14px;border-radius:12px;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.hereDot{position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:#0a7cff;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.3);pointer-events:none;z-index:2}
+.hereDot::after{content:'';position:absolute;inset:-9px;border-radius:50%;background:rgba(10,124,255,.25);animation:hp 2s ease-out infinite}
+@keyframes hp{from{transform:scale(.5);opacity:1}to{transform:scale(1.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.hereDot::after{animation:none}}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);box-shadow:0 14px 36px rgba(30,50,90,.22)}
+#hud{position:fixed;top:14px;left:14px;padding:14px 16px;width:min(340px,calc(100vw - 28px));z-index:3}
+#hud h1{margin:0 0 2px;font-size:20px;font-weight:900;line-height:1.2}
+#sync{margin:-6px 0 12px;font-size:13px;color:var(--mist)}
+#sync::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#9aa3b5;vertical-align:1px}
+#sync[data-st=ok]::before{background:#2fa65a}
+#sync[data-st=err]::before{background:var(--red)}
+#hud .sub{margin:0 0 12px;color:var(--mist);font-size:13px}
+.legend{display:inline-block;width:.9em;height:.9em;vertical-align:-1px;clip-path:polygon(50% 0,63% 28%,93% 25%,75% 50%,93% 75%,63% 72%,50% 100%,37% 72%,7% 75%,25% 50%,7% 25%,37% 28%)}
+.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.counts div{padding:3px 8px;border-radius:999px;background:var(--soft);border:1px solid var(--line);display:flex;align-items:baseline;justify-content:center;gap:5px;white-space:nowrap}
+.counts b{font-size:15px;font-weight:900;line-height:1.3;font-variant-numeric:tabular-nums}
+.counts span{font-size:12px;color:var(--mist)}
+.c-go b{color:#0a7cff}
+.c-no b{color:#7a808c}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{font:inherit;font-size:13px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:34px;cursor:pointer}
+.ytchip{color:#b3261e;border-color:rgba(204,0,0,.35)}
+.ytchip[aria-pressed=true]{background:#cc0000!important;border-color:#cc0000!important;color:#fff!important}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+#q{width:100%;margin:8px 0 4px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px}
+#q::placeholder{color:#8a93a6}
+#results{list-style:none;margin:6px 0 0;padding:0;max-height:180px;overflow:auto}
+#results li button{width:100%;text-align:left;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-bottom:1px solid var(--line);padding:9px 4px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+#results li button:hover{background:var(--soft)}
+#results small{color:var(--mist);white-space:nowrap}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 2px}
+.hd h1{margin:0!important;white-space:nowrap}
+#listBtn{font:inherit;font-size:12px;font-weight:700;color:var(--cool);background:#fff;border:1px solid rgba(27,103,168,.35);border-radius:12px;min-height:30px;padding:3px 10px;cursor:pointer;line-height:1.3;text-align:center;white-space:nowrap}
+#listBtn:hover{background:#eef5fb}
+#sheet{position:fixed;left:14px;bottom:14px;width:min(360px,calc(100vw - 28px));max-height:calc(100% - 28px);overflow:auto;padding:16px;z-index:4;transform:translateY(calc(100% + 30px));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+#sheet.open{transform:none}
+#sheet .kind{font-size:13px;font-weight:700}
+#sheet h2{margin:2px 34px 6px 0;font-size:22px;line-height:1.2;font-weight:900;overflow-wrap:anywhere}
+.addr{margin:0 0 4px;font-size:14px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.addr .t{overflow-wrap:anywhere}
+.addr small,.approx{font-size:12px;color:var(--mist)}
+.copy{font:inherit;font-size:12px;color:var(--cool);background:none;border:1px solid rgba(27,103,168,.35);border-radius:999px;padding:1px 8px;cursor:pointer}
+.intro{margin:8px 0 10px;font-size:14px;line-height:1.65;color:#2c3546}
+.yt{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#fff4f2;border:1px solid rgba(204,0,0,.18)}
+.yt h3{margin:0 0 6px;font-size:13px;font-weight:700;color:#b3261e;letter-spacing:.04em}
+.yt a{display:block;font-size:13px;line-height:1.45;color:var(--ink);text-decoration:none;padding:4px 0;border-top:1px solid rgba(204,0,0,.1)}
+.yt a:first-of-type{border-top:0}
+.yt a::before{content:'▶ ';color:#cc0000;font-size:11px}
+.yt a:hover{text-decoration:underline}
+.li-y{color:#cc0000}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0 0 10px;font-size:13px}
+.facts dt{color:var(--mist)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.facts a,.gmap{color:var(--cool)}
+.gmap{display:inline-block;margin:0 0 12px;font-size:13px;font-weight:700}
+#close,#listClose{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:18px;cursor:pointer}
+.stars{display:flex;gap:4px;margin-bottom:12px}
+.stars button{width:44px;height:44px;border:0;background:none;font-size:30px;line-height:1;color:#c8cdd8;cursor:pointer;padding:0}
+.stars button.on{color:#ffd600;-webkit-text-stroke:1.5px #121729;paint-order:stroke fill}
+.stars .lab{align-self:center;margin-left:6px;font-size:13px;color:var(--mist)}
+.gline{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line);font-size:13px;color:var(--mist)}
+.gline b{color:var(--ink);font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+.gst{font-size:16px;letter-spacing:1px;background:linear-gradient(90deg,#ffd600 var(--v),#e3e6ec var(--v));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.8px #121729}
+.mylab{font-size:12px;color:var(--mist);letter-spacing:.06em;margin-bottom:2px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btns button{font:inherit;font-weight:700;min-height:48px;border-radius:14px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.btns .go[aria-pressed=true]{background:#0a7cff;color:#fff;border-color:#0066dd}
+.btns .no[aria-pressed=true]{background:#7a808c;color:#fff;border-color:#636975}
+.reset{margin-top:8px;font:inherit;font-size:13px;color:var(--mist);background:none;border:0;cursor:pointer;padding:6px 0;text-decoration:underline}
+#list{position:fixed;left:14px;top:14px;bottom:14px;width:min(380px,calc(100vw - 28px));z-index:5;display:flex;flex-direction:column;padding:14px 0 0}
+#list header{padding:0 16px 10px 16px;border-bottom:1px solid var(--line)}
+#list .lh{margin-right:44px}
+.qrow{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.qrow #q{flex:0 0 calc(50% - 3px);width:auto;margin:0;min-height:32px;padding:5px 10px;font-size:14px}
+#list .qrow #sorts{display:contents}
+#list h2{margin:0;font-size:18px;font-weight:900}
+#listN{font-size:13px;color:var(--mist)}
+#list .tools{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#listItems{list-style:none;margin:0;padding:0 8px;overflow:auto;flex:1}
+#listItems li{border-bottom:1px solid var(--line)}
+#listItems button{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;padding:10px 8px;cursor:pointer;border-radius:10px}
+#listItems button:hover{background:var(--soft)}
+.li-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.li-h b{font-size:15px;overflow-wrap:anywhere}
+.li-h small{white-space:nowrap;font-size:12px;color:var(--mist);font-variant-numeric:tabular-nums}
+.li-a{font-size:13px;color:var(--mist);margin-top:1px}
+.li-i{font-size:13px;line-height:1.55;margin-top:3px;color:#2c3546}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 1.5px #121729}
+.lst{color:#ffd600;-webkit-text-stroke:.7px #121729;paint-order:stroke fill;letter-spacing:1px}
+.lgd{align-self:center;font-size:12px;color:var(--mist);white-space:nowrap;margin-left:4px}
+.lh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dists{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+.dists .chip{font-size:12px;padding:3px 9px;min-height:28px}
+.lgw{display:inline-block;filter:drop-shadow(1.2px 0 0 #121729) drop-shadow(-1.2px 0 0 #121729) drop-shadow(0 1.2px 0 #121729) drop-shadow(0 -1.2px 0 #121729)}
+#list .fine{margin:0;padding:8px 16px 12px;font-size:12px;color:var(--mist);border-top:1px solid var(--line)}
+#tip{position:fixed;z-index:5;pointer-events:none;font-size:13px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.95);color:var(--ink);border:1px solid var(--line);box-shadow:0 4px 12px rgba(30,50,90,.18);display:none;white-space:nowrap}
+#credit{position:fixed;right:10px;bottom:8px;left:10px;font-size:11px;color:#3e4a60;z-index:2;text-align:right;text-shadow:0 0 3px #fff,0 0 3px #fff}
+#credit a{color:var(--cool)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--cool);outline-offset:2px}
+@media(min-width:760px){#sheet{left:auto;right:14px;top:14px;bottom:auto;transform:translateX(calc(100% + 30px))}#sheet.open{transform:none}}
+@media(max-width:600px){#sorts .chip{font-size:12px;padding:3px 8px;min-height:28px;white-space:nowrap}.chips{gap:4px;margin-top:8px}.chip{font-size:12px;padding:3px 8px;min-height:28px}.lgd{font-size:11px;margin-left:2px}.lgd .legend{width:.8em;height:.8em}#hud{padding:12px}#hud .sub{display:none}#sync{margin:0 0 8px}.counts b{font-size:14px}#results{max-height:120px}#list{left:8px;right:8px;top:8px;bottom:8px;width:auto}#credit{display:none}}
+@media(prefers-reduced-motion:reduce){#sheet{transition:none}}
+/* App：避開瀏海與底部手勢列 */
+html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,.intro,.addr,.facts{-webkit-user-select:text;user-select:text}
+#hud{top:calc(14px + env(safe-area-inset-top,0px));left:calc(14px + env(safe-area-inset-left,0px))}
+#list{top:calc(14px + env(safe-area-inset-top,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+#sheet{bottom:calc(14px + env(safe-area-inset-bottom,0px));max-height:calc(100% - 28px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+#mode{bottom:calc(34px + env(safe-area-inset-bottom,0px))}
+@media(max-width:600px){#list{top:calc(8px + env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}}
+@media(min-width:760px){#sheet{top:calc(14px + env(safe-area-inset-top,0px));bottom:auto}#mode{top:calc(14px + env(safe-area-inset-top,0px));bottom:auto}}
+</style>
+<div id="map" aria-label="台南 3D 城市地圖"></div>
+<button id="mode" class="glass" aria-pressed="false">切換平面</button>
+
+<section id="hud" class="glass">
+  <div class="hd"><h1>台南咖啡地圖</h1><button id="listBtn">列出全部店家的<br>地址與簡介</button></div>
+  <p id="sync" data-st="busy">連線雲端中…</p>
+  <div class="counts">
+    <div class="c-go"><b id="nGo">0</b><span>會去</span></div>
+    <div class="c-no"><b id="nNo">0</b><span>不會去</span></div>
+    <div><b id="nRate">0</b><span>已評星</span></div>
+  </div>
+  <div class="chips" id="chips">
+    <button class="chip" data-f="all" aria-pressed="true">全部</button>
+    <button class="chip ytchip" data-f="yt">▶ YouTube介紹</button>
+    <button class="chip" data-f="c">咖啡館</button>
+    <button class="chip" data-f="t">茶館</button>
+    <button class="chip" data-f="go">會去</button>
+    <button class="chip" data-f="no">不會去</button>
+    <span class="lgd"><span class="lgw"><span class="legend" style="background:#ffd600"></span></span> 咖啡館　<span class="lgw"><span class="legend" style="background:#00d6aa"></span></span> 茶館</span>
+    
+  </div>
+</section>
+
+<section id="sheet" class="glass" aria-live="polite">
+  <button id="close" aria-label="關閉">×</button>
+  <div class="kind" id="sKind">咖啡館</div>
+  <h2 id="sName">店名</h2>
+  <p class="addr" id="sAddr"></p>
+  <p class="intro" id="sIntro"></p>
+  <div class="yt" id="sYT" hidden></div>
+  <dl class="facts" id="sFacts"></dl>
+  <a class="gmap" id="sMap" target="_blank" rel="noopener">在 Google 地圖看照片與評論 ↗</a>
+  <div class="gline" id="sG"></div>
+  <div class="mylab">我的評分</div>
+  <div class="stars" id="sStars"></div>
+  <div class="btns">
+    <button class="go" id="bGo" aria-pressed="false">會去</button>
+    <button class="no" id="bNo" aria-pressed="false">不會去</button>
+  </div>
+  <button class="reset" id="bReset">清除這家的標記</button>
+</section>
+
+<section id="list" class="glass" hidden aria-label="店家清單">
+  <button id="listClose" aria-label="關閉清單">×</button>
+  <header>
+    <div class="lh"><h2>店家清單</h2><div id="listN"></div></div>
+    <div class="qrow"><input id="q" type="search" placeholder="搜尋店名、路名" autocomplete="off">
+    <div class="tools" id="sorts">
+      <button class="chip" data-s="g" aria-pressed="true">Google 評分高到低</button>
+      <button class="chip" data-s="d" aria-pressed="false">依行政區</button>
+      <button class="chip" data-s="n" aria-pressed="false">依店名</button>
+    </div></div>
+    <div class="tools dists" id="dists" hidden></div>
+  </header>
+  <ol id="listItems"></ol>
+</section>
+
+<div id="tip"></div>
+<div id="credit">地圖與店家位置 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者 · 2026/11/27 擷取 · 中西區、東區、北區、安平、永康一帶咖啡館 574 家、茶館 91 家（OSM 加上 Google 地圖 4 星以上店家，已移除停業店；地址 2026/12/01 取自 Google 地圖） · 右鍵拖曳或兩指旋轉、傾斜 · 星等由你自己評</div>
+
+<script src="three.min.js"></script>
+<script>
+{
+const RAW=`星巴克|0884|0872|c||41;十八卯茶屋|0946|1060|t||45;85度C|0817|0917|c||39;星巴克|0976|0874|c||42;星巴克|1058|0851|c||42;Loft13咖啡閣樓|0965|1063|c||48;順風號|0901|1077|c||47;樹屋咖啡館|1037|0600|c||43;七迌咖啡館|0981|0985|c||46;窄門咖啡|0897|1048|c||45;賦予咖啡|0940|1218|c||49;MEN|0846|1054|c||40;星巴克|0963|1223|c||37;舒芙里法式烘培坊|0935|1263|c||43;寮國咖啡|0943|1068|c||46;Bus-7|0893|1047|c||46;潘奇堡|0817|1066|c|p|46;黑湯哲學|0937|1221|c||42;MOGU KABI|0936|1218|c||47;大茗本位製茶堂|1137|1304|t||39;米里米里|0934|1265|c||31;134巷內的女巫’s|0908|1232|c||44;a Room 房間|0853|1192|c||46;大茗本位製茶堂|0893|1307|t||33;自在軒|0955|1278|t||48;The Yuan 東興|0904|1285|c||45;悠然居|0923|1289|t||40;梅仔香|0913|1289|t|p|46;義豐冬瓜茶|1001|0622|t||45;肆樓咖啡|1012|0626|c||49;金勝芳茶行|0924|1063|t||42;陳博士茗茶|0922|1068|t||49;kokoni|0980|1013|c||40;異人館咖啡部屋|0886|0879|c||42;多那之咖啡|1084|1342|c||38;跳舞的羊|0928|1107|c||47;微笑31|0985|0983|c||0;一緒二咖啡|0958|0954|c||46;Wire破屋|0942|1008|c||44;甜在心咖啡|0992|1114|c||47;杯子,crook|0939|0994|c||42;59玩咖咖啡坊|0863|0827|c||44;ORO咖啡屋|0796|1099|c||42;小雨咖啡X3952拿鐵館|0907|0952|c||47;The Shop|0966|1141|c||45;狐狸小屋|1008|0945|c||47;道南館|0959|1006|c||46;醒醒文化本店|0929|1008|c||41;宇見手作茶屋|1111|1088|t||35;cama café|0876|0972|c||43;星巴克|1388|1345|c||42;敖早咖啡早午餐|1050|1188|c||45;蜜桃香冷飲店|0922|1078|c||44;木門厝|0998|0630|c||46;深藍咖啡館|0842|1185|c||46;魚羊鮮豆|1030|1229|c||42;piano piano 慢慢咖啡|0913|0985|c||50;極品生活咖啡館|0954|1019|c||48;浪漫治癒咖啡專門店|0963|1036|c||48;島鹿·喫茶|0932|1099|t||43;町之戶 デザート屋|0938|1093|c||45;抹茶湁日|1071|0864|t||47;辰星咖啡|0843|1183|c||46;代謝俱樂部|1049|1241|c||46;星巴克|0907|0713|c||43;珈琲地圖|0909|1002|c||45;星巴克|0955|1102|c||40;榮寓冰室|0748|1189|c||45;Room A|0907|0939|c|p|47;85度C|1134|1091|c||39;奇峰茗茶|0911|1163|t||46;85度C|1271|0912|c||44;神榕一四七|0981|0951|c||47;衛屋茶事|0994|1116|t||49;CAMA CAFE|0988|1054|c||48;主創咖啡 金華門市|0747|0911|c||48;星巴克|1253|1265|c||50;名坂奇洋菓子|0800|1453|c||46;星巴克|0935|0990|c||43;果核抵家|0963|1030|c||45;85℃永明店|1252|1600|c||39;Cophi Coffee|1252|1261|c||50;私人藏豆|1221|1587|c||44;啡事咖啡|0860|1155|c||48;路易莎咖啡|0901|1206|c||42;85度C|0757|1249|c||39;Beefcake Coffee Roasters|0981|0858|c||43;路易莎咖啡|0874|1003|c||47;django|0875|1003|c||48;多麼胖咖啡甜點專賣店|0881|0928|c||47;星巴克|0814|1108|c||43;金鑛咖啡 台南國賓門市|0948|1341|c||39;Map Café|0929|1309|c||45;午后咖啡|1106|1087|c||50;路易莎咖啡|1092|1062|c||43;木華咖啡|0923|1060|c||47;Coffee genes|0841|1108|c||50;85度C|1414|1406|c||36;小資咖啡|0924|0953|c||50;萃行咖啡館|0864|0970|c||48;熨斗目花珈琲珈哩|0955|1006|c|p|39;Shiyu 時雨咖啡|0934|1081|c||45;漫漫弄|0702|0873|c||46;星巴克|1142|1094|c||43;星巴克|0948|1098|c||40;Nomadic Coffee|0971|0916|c||50;阿烏咖啡|0871|1093|c||50;彩虹咖啡|1005|0973|c||46;7 Coffee|0948|0994|c||46;多那之咖啡|0970|0998|c||48;路易莎咖啡|0948|1179|c||43;Yum Yum Café|0895|1246|c||45;穿牆貓|0870|1284|c||47;甘單咖啡|0942|1069|c||44;賣咖啡|0943|1016|c||47;待客廳|0955|1043|c||41;樹有風|0899|0998|c||46;東楓咖啡|1039|1186|c||44;深藍旗艦店|0923|0830|c||42;客美多咖啡|1089|1070|c||41;客美多咖啡|0935|1030|c||48;浪浪別哭|0927|1026|c||46;菲虹有機咖啡|1466|0860|c||46;曉咖啡 Akatsuki Coffee|0868|1021|c||47;路易莎咖啡|0894|0953|c||48;晒晒子咖啡|0849|0965|c||49;烘大師鮮焙咖啡店|0901|0984|c||46;貓毛珈琲|1082|1252|c||50;星巴克|0984|1513|c||41;異人館|0989|1516|c||43;Minna's 茗人溏輕飲食|0952|1180|t||43;路易莎|1158|1006|c||42;和平咖|0683|0886|c||49;木匠手烘咖啡 國華店|0955|0980|c||50;My Coffee|0958|0965|c||49;Coffee Hollow|0942|1005|c||49;镹|0945|1000|c||48;曲屋咖啡|0839|0971|c||47;Louisa|1322|1045|c||37;Django Coffee|0943|1099|c||47;四四拍唱片行|0882|1092|c||47;Daybreak 18 Teahouse|0946|1060|t||45;路易莎|1214|1215|c||33;甘津奉茶 長榮店|1107|1203|t||45;新美|0955|1174|t||43;茗冠茶業|1033|1224|t||50;宇慶咖啡|1068|1215|c||43;路咖啡|1095|1204|c|p|46;Horm Café & Tea|1139|1352|c||49;泊飲茶館 長榮店|1087|1205|t||48;万茶川日本茶專賣店|0900|0993|t||41;古都茶行|1074|1207|t||49;阿信巧克力農場|0901|1048|c||45;萱安茗茶|0937|1264|t||46;路易莎咖啡|0933|1267|c||39;The Yuan|0924|1010|c||46;Best Farmer|0995|1013|t||38;克勞斯咖啡店|0975|1065|c||48;村有熊|1101|1375|c||46;9 Cheers Café and Bar|0927|1160|c||49;甘津奉茶|0955|1291|t||44;薩圖爾精品咖啡|0757|1382|c|p|44;Everyday Cafe 台南勝利店|1043|1189|c||39;星巴克|0676|0858|c||43;85度C|1387|1026|c||38;高覺茶|0967|1026|t||49;菊花茶|0974|1012|t||47;古行咖啡|0971|1012|c||48;圓頭咖啡|0794|1081|c||48;宇哥咖啡|0973|0988|c||46;太卡啡 東安店|0943|1270|c||47;陶公鼎 精品咖啡|1031|0610|c||49;銀倆早午餐|0880|1322|c||43;水仙宮青草茶|0976|0989|t||38;Super Ray Coffee|0977|0989|c||44;路易莎咖啡|0826|1112|c||42;叁沌|0950|1054|c||44;老丘茶舖|0878|1046|t||46;橘子水漾|0945|1146|t||50;少一顆濃縮|1069|1175|c||48;大茗本位製茶堂|1252|0916|t||39;bibi pancake|0896|1070|c||48;迎家豐|0822|1000|c||49;Chador咖啡茶朵|0945|1179|c||43;錦囊繆劑咖啡|0971|1006|c||48;方糖咖啡茶品複合店|0864|1171|c||44;路易莎咖啡|1083|1320|c||43;Django決哥手烘咖啡吧|0899|1446|c||45;Mirora Coffee Roaster|0989|1069|c||50;交叉線咖啡|0919|0965|c||50;存憶 Cafe Bar|0992|0965|c||47;MUC漫悠客咖啡 A2永康東橋店|1222|1356|c||48;初光早午餐|1030|1231|c||48;尼嚎咖啡|1112|1239|c||42;Present Coffee|0986|0996|c||45;彼得好咖啡|0705|1274|c||44;客美多咖啡|0943|1363|c||44;路易莎咖啡|0872|1003|c||47;自由派|1125|1215|c||49;揣茶|1012|1042|t||44;圍讀珈琲|0931|1148|c||45;StableNice|0847|0985|c||43;ChillVibe|1034|1207|c||49;For You Espresso|0935|1231|c||45;裕豐神農青草茶|0867|1270|t||45;卡加米亞|0994|1013|c||45;i豆咖啡茶飲連鎖|1018|1200|c||33;星巴克|1018|1201|c||34;稲満珈琲|1000|1065|c||48;here Kyoto 台南|0919|1064|c||43;EAEcoffee|0786|0949|c||49;已經沒有關係了咖啡|0848|0958|c||49;星巴克|0990|1130|c||46;85度C|1179|1267|c||41;大茗本位製茶堂|0921|1009|t||40;Kadoya|0859|1161|c||43;星巴克|1037|1349|c||41;邊城咖啡坊|0772|1026|c|p|49;星巴克|1280|0905|c||42;convey傳遞甜點烘焙坊|0896|1178|c||49;星巴克|1119|1002|c||40;星巴克|1209|1342|c||45;星巴克|1459|0887|c||45;星巴克|1424|1035|c||41;The Pool NCKU|0992|1187|c||44;星巴克|0897|1443|c||43;挲草精品咖啡行動餐車（漁光島點）|0816|0559|c||50;Trimming coffee|0847|0550|c||50;cheng10coffee|0842|0687|c||47;造 Coffee Roastery|0857|0729|c||49;CUP&GO來速咖啡-育平站|0870|0667|c||49;Jolife|0899|0569|c||43;BuBu's Handmade (週六預約制)|1207|1203|c||49;咖啡分子研制社|0921|0572|c||48;梵蒂咖啡-安平院前店|0854|0728|c||47;SHE TOLD 她說咖啡|0964|0509|c||49;舫 Home Cafe|0977|0632|c||43;時肯墨咖啡烘培|0906|0670|c||48;木木家咖啡輕食|1175|1215|c||49;參莯咖啡&茶飲|0954|0760|c||49;富川樓咖啡|0928|0788|c||49;沃莫咖啡 ALMOST COFFEE|0669|0844|c||49;嗑咖啡 KER COFFEE|0945|0654|c||49;Snow Peak Cafe Tainan|0853|0792|c||44;鹿柴咖啡|0955|0667|c||46;成真咖啡 ComeTrue CAFE 台南誠品生活店|0724|0842|c||47;STAY COFFEE咖啡烘焙專門家|1030|0613|c||49;AT Coffee 艾緹咖啡|0975|0701|c||47;邁客多咖啡_MAIKEDUO ROASTERS|0749|0835|c||49;唯享咖啡（原豐咖啡 安平店）|0956|0746|c||48;Dr.Bean|0946|0748|c||49;KAPISIU KOFFEE|0999|0536|c||47;虎棲所2號 咖啡館|1103|1131|c||48;卡啡那 市府館|0892|0834|c||43;渥客手沖咖啡|1010|0613|c||50;陶楓咖啡-陶公鼎（創始店）|1003|0618|c||48;CUP&GO來速咖啡-慶平站|0969|0736|c||50;Kyo Roast Coffee 咖啡焙煎所|1007|0832|c||50;河岸咖啡 Riverbank café|0985|0640|c||43;Meller 墨樂咖啡|1008|0664|c||47;品豆coffee自家烘焙專賣店|0923|0785|c||48;korokoro coffee|0959|0853|c||46;貓薄荷手工蛋糕咖啡館|0953|0701|c||44;羅塔咖啡|0918|0809|c||48;夢瑞橋咖啡StepsWingswinG Cafe|1108|1117|c||50;歐塔克手作咖啡烘焙館|0986|0762|c||47;巷弄咖啡|0763|0898|c||47;夯品珈啡 Hunt Beans Roaster|1228|1338|c||50;裊淡咖啡|1044|1157|c||49;酉時|1049|1232|c||47;波雷克堤咖啡|0933|0722|c||48;夫水二木。咖啡館 Double Woods Café|0993|0829|c||48;裁縫師深夜咖啡館|1008|0622|c||49;kaffuns brew coffee 極萃咖啡|0954|0876|c||49;An 1943 Coffee|1182|1281|c||48;屋裡咖啡|1241|1325|c||48;Blomst Coffee 花原|1092|1242|c||50;白熊咖啡|1028|0582|c||49;樹鳥木系咖啡|0851|0860|c||48;Louisa Coffee 路易莎咖啡（台南文平店）|0923|0787|c||43;安平劍獅咖啡|1011|0625|c||50;咖啡匙 CuppingSpoon|1189|1050|c||46;鏡 催眠咖啡|0694|0884|c||49;宇慶書屋|0812|0897|c||48;咖啡述|0729|0909|c||48;熊吉咖啡所|0770|0909|c||40;荒流 HomeReal|0824|0929|c||47;CUP&GO來速咖啡-中華西路南站|0872|0872|c||46;丹凰咖啡|0804|0953|c||49;歐客佬精品咖啡 台南府城店|0876|0966|c||50;咖啡酌客|0848|0970|c||47;言咖啡|0891|0966|c||47;爪哇咖啡|0872|0900|c||41;IMOMENT CAFÉ 享當下 台南旗艦店|0892|0835|c||47;杏源珈琲Sing yuan coffee|0907|0985|c||49;PON CAFE & TEA|0820|0927|c||50;在古董咖啡|0796|1084|c||50;古意人咖啡|0841|1045|c||49;咖啡秘辛二館 GeheimerKaffee|0825|1057|c||48;赫悠咖啡 南門店|0821|1044|c||48;KOS CAFE|0809|1094|c||42;双仔咖啡|0854|1043|c||49;十八號隱巷咖啡館|0846|0967|c||49;艾雷重擊・酒精與咖啡因|0771|1002|c||48;宅倫灶咖|0753|1111|c||47;果咖 精品咖啡 台南店|0861|1021|c||50;ゴゴ台所（kaku.daidokoro)|0859|1036|c||48;基因咖啡 Espresso Bar & Specialty|0841|1106|c||45;118咖啡|0704|1109|c||45;邊邊角角cafe x photography|0863|1021|c||49;小瓶子冷萃咖啡專賣店|0862|0963|c||50;愛人那裏there(大同市場內)|0775|1145|c||50;巷隅咖啡|0732|1207|c||48;巷弄走走Cafe|0748|1151|c||49;昇陞咖啡|0829|1274|c||48;ventus cafe|0829|1165|c||50;月波|0840|1169|c||48;這不是咖啡店|0788|1231|c||49;豪咖啡職人烘焙Hao Coffee Roastery|0764|1218|c||50;洋森咖啡烘培店|0750|1288|c||48;潺潺咖啡|0809|1267|c||46;這裏有咖啡|0690|1154|c||48;HaaaO2 含氧咖啡廳|0779|1244|c||49;納咖啡|0845|1247|c||48;私人藏豆|0774|1234|c||47;MINI.D COFFEE 崇德館|0666|1274|c||46;粼粼|0846|1265|c||45;甘谷咖啡|0845|1271|c||48;咖啡深藏 台南大同門市|0780|1137|c||45;Mini coffee|0842|1235|c||43;Louisa Coffee 路易莎咖啡(台南崇善門市)|0803|1235|c||41;巴克禮咖啡 Barclay Cafe|0723|1244|c||48;夢想家複合式咖啡廳|0808|1295|c||41;可可樂米手工咖啡|0770|1223|c||47;米馬羊咖啡藝術空間|0779|1300|c||47;小野珈琲自家烘豆|0785|1294|c||45;品室咖啡工坊|0820|1346|c||50;微庭Waiting Café|0762|1353|c||49;北南山咖啡|0734|1315|c||46;御咖啡|0715|1331|c||46;漫遊咖啡 Roam Coffee|0681|1305|c||48;蕭林珈琲（蕭林咖啡）Xiao-Lin Coffee|0681|1305|c||49;不加冰|0777|1344|c||48;Coffee x Conscience 咖啡良知|0670|1317|c||48;二子（不定休、無訂位）|0667|1365|c||47;福沃滋|0849|1329|c||43;西城點咖啡|0849|1460|c||48;T3CA - 第三爆聯盟精緻咖啡店|0863|1339|c||48;Starbucks星巴克 台南東門門市|0783|1329|c||42;洄響咖啡 In echo cafe|0866|1289|c||48;艸雨太陽咖啡茶飲|0906|1279|c||49;玳玉珈琲giada cafe|0928|1288|c||48;Pullovercoffee|0879|1250|c||46;小啡巷Coffee Lane|0712|1621|c||50;依可露EXKLUSIV KAFFEE|0791|1479|c||44;白色小舖子咖啡館|0873|1450|c||48;車庫咖啡|0876|1446|c||49;Dreamers Coffee Roasters 南紡店|0921|1330|c||43;緩緩咖啡|0973|1318|c||49;翠屋咖啡|0995|1351|c||46;生命樹咖啡|0984|1334|c||45;歐拉拉咖啡 OLaLa咖啡《崑科大本館》|0957|1533|c||49;歐拉拉咖啡 OLaLa咖啡( 中島店)|0987|1530|c||50;阡薰陶烘咖啡|1118|1340|c||46;人尹咖啡E-Caf'e|1058|1371|c||47;Dark Mode Café 二店|0888|0697|c||44;穎可達Incosda Coffee安平航海城|0983|0570|c||46;裏厝Home Vibes Coffee|1003|0645|c||47;陶藝焙匠|1003|0618|c||50;法國鬍子|1014|0642|c||48;就是品味Giusto Coffee 專業咖啡豆烘焙|0991|0716|c||49;OneOneOne caf'e|0930|0799|c||44;烏邦圖書店_環河店|0970|0897|c||45;CUP&GO來速咖啡-民生路站|0967|0913|c||50;L'esprit café 初衷咖啡|0975|0882|c||44;手咖啡|0928|0907|c||45;咖啡深藏-安平門市|0964|0760|c||43;街貓咖啡店|0943|0954|c||48;Spark Cafe 18克咖啡|0939|0996|c||50;浮木_咖啡專門|0924|0975|c||41;虎利咖啡 HU Li coffee|0910|1080|c||50;毛利屋珈琲|0924|0962|c||49;Abby coffee|0900|1059|c||47;窟仔kula咖啡|0958|1046|c||45;水倉試驗所咖啡侍茶 X 只有奶茶|0930|1007|c||48;歐舍咖啡 台南門市|0959|0929|c||47;成真咖啡 台南正興店|0947|0966|c||47;TRIANGLE川菓咖啡休憩所|0943|0993|c||50;Barista Ray Coffee|0910|1020|c||45;萬萬|0920|0995|c||43;咖啡秘辛本館 GeheimerKaffee|0899|0970|c||48;LIT Cafe|0948|1039|c||46;Everything coffee 任事咖啡|0937|0992|c||47;透南風咖啡聚場|0911|1003|c||47;IBT COffee|0895|1059|c||44;沓冊咖啡|0963|1174|c||49;July8th.cafe|0927|1282|c||47;懨懨|0908|1125|c||47;䖙Thenn Leh|0911|1077|c||46;艾芙蕾女僕咖啡廳|0963|1169|c||48;瞎聊。貓咖啡|0874|1142|c||47;漫潮咖啡|0896|1164|c||48;Layover coffee and chill|0950|1144|c||49;波斯納書店咖啡館 Posner Bookstore Cafe|0960|1170|c||50;NOTHING but coffee|0925|1209|c||47;Born 2 her cafe|0936|1094|c||47;白兔美術社 コーヒー 喫茶|0914|1176|c||45;喝起來|0954|1218|c||45;夢蟲 Worm Coffee Stand|0912|1104|c||48;軌咖啡|0946|1071|c||43;般若咖啡|0930|1102|c||49;牽咖啡台灣茶飲|0923|1073|c||49;客憩café ケーキ|0900|1174|c||44;錫鼓|0905|1075|c||46;I'M COFFEE 大學店|0959|1187|c||43;密境咖啡 Mystery Coffee|0964|1334|c||50;月牙兒彎彎 Le Croissant de Lune|0905|1299|c||48;九又四分之三冰滴咖啡 9 3/4 Cafe|0935|1278|c||46;己己咖啡|0969|1288|c||41;神汸萃咖啡裕農門市|0887|1344|c||48;GENKi COFFEE|0987|1369|c||50;老闆是隻貓自烘咖啡專門店|0898|1263|c||49;阿汎圖爾Coffee & Watch 展示店|0907|1340|c||48;光洞咖啡|0997|1342|c||48;ORO咖啡館|0930|1295|c||41;台南老爺行旅 回甘咖啡|0901|1333|c||42;仁人|0904|1302|c||43;Ocho 咖啡|0971|1317|c||44;Starbucks星巴克 南紡2F門市|0910|1325|c||40;睦美咖啡Mu Mei Cafe|0989|1272|c||49;離島|0998|1343|c||45;豆谷咖啡|1007|1584|c||43;漫步藍咖啡-台南永康店|1026|1461|c||43;八幡珈琲Yawata coffee|1056|1317|c||50;Mini Izzy cafe 小東店|1005|1363|c||41;MIX Coffee|0998|1340|c||49;說說而已coffee&dessert|1003|0620|c||50;茶研悅舍複合餐廳|0983|0570|c||47;歐克斯內巷咖啡院|1010|0625|c||40;蒔在咖啡Sittsai Cafe|1001|0902|c||50;聖亞馬遜咖啡|1001|0821|c||49;蓬萊咖啡下午茶&職人手工生活香|1012|0902|c||50;Louisa Coffee 路易莎咖啡(台南湖美門市)|1030|0871|c||45;創藝咖啡館|0990|0826|c||44;股倉咖啡|1009|1040|c||49;友日子丨咖啡丨台灣茶|1076|1006|c||50;添些咖啡 EXTRAGOOD COFFEE|0982|1011|c||45;擺渡夕陽咖啡 Sunset Ferry Coffee|1003|0939|c||50;角落.有貓 corner cat coffee 台南 赤崁|0983|1040|c||45;Sumi Café 隅珈琲|0972|1008|c||48;森參會館bar|1002|0992|c||50;今天啥款|0946|0953|c||47;聶樓|1003|0958|c||46;ice ice baby -86冰杯咖啡|0964|1042|c||47;F/P 非品|0986|0956|c||49;WATCH OUT西門店|0962|0998|c||49;蒔邸 Maison S.|1082|1074|c||47;星巴克咖啡服務-台南富信大飯店|1000|1009|c||48;Ark Coffee Shop|1018|0981|c||47;KOEMON|0985|1119|c||46;造啡機咖啡專賣|1061|1104|c||49;Anew coffee直播咖啡廳|0989|1104|c||47;雷克斯咖啡吧|1063|1257|c||48;Y café森活轉角 照顧咖啡館|1000|1250|c||49;小巷咖啡|1082|1143|c||48;穴居咖啡|0957|1146|c||45;CUP&GO前鋒來速咖啡|1046|1150|c||45;國境之南CAFÉ|0949|1208|c||43;是吉咖啡|1041|1091|c||43;mumou|1067|1181|c||44;1 PLUS CAFE 一家咖啡 台南西門店|1105|1062|c||48;藏風藝文空間|0926|1102|c||45;Gowith 共室-咖啡|1097|1256|c||50;雷巴咖啡烘焙道場|1003|1335|c||49;陶豆日和精品咖啡|0995|1318|c||50;雄雄食社|0983|1318|c||47;Luz-café 露食咖啡|1096|1599|c||49;Louisa Coffee 路易莎咖啡(台南復國門市)|1112|1463|c||40;Maelys蔓愛莉絲咖啡coffee|1123|1584|c||50;魔法咪嚕寵物咖啡館|1201|1491|c||48;山水茶花屋（預約制咖啡豆專賣無內用）|1146|1742|c||48;YES! TODAY COFFEE|1224|1333|c||45;豐咖啡東橋店|1228|1335|c||50;Jabez Cafe 雅比斯咖啡輕食|1221|0764|c||48;溫室咖啡 We coffee|1414|0894|c||50;KIMORI 淬森咖啡|1254|1010|c||45;THE YUAN 安和店|1335|1124|c||45;啡行咖啡廳|1422|0921|c||47;藝豆咖啡烘焙坊|1362|1127|c||49;RU coffee 國安店|1221|0866|c||46;米宅咖啡|1147|0957|c||48;厝角石咖啡 cornerstone cafe|1037|0931|c||48;有邑家 Home from Home Cafe|1050|0998|c||47;綠洲夢想咖啡 Oasis Dream Cafe|1095|1014|c||49;盧西咖啡工作室|1146|1034|c||48;甜熙Sweet.C|1147|1063|c||49;藝咖啡鮮焙咖啡店|1190|1009|c||48;席瑪朵珈琲烘焙棧|1095|1012|c||44;噠慷咖啡|1173|1081|c||44;銅板咖啡Coin Café 2|1108|1063|c||46;西門洋行|1074|1057|c||43;旅風精品咖啡|1057|0926|c||49;Wolly 薄餅咖啡廳|1060|1075|c||44;92度半咖啡（公園號）|1116|1110|c||47;摩爾先生咖啡北安店|1153|1119|c||47;Just cafe只是咖啡外帶店|1060|1017|c||43;勝曼咖啡-公園門市|1151|1136|c||45;CUP&GO台南公園來速咖啡|1172|1147|c||50;胖福panfu|1200|1293|c||40;哈拉里咖啡專櫃|1172|1268|c||46;博士咖啡|1145|1201|c||50;St.1 Cafe' 一街咖啡|1197|1325|c||45;溫德米爾‧咖啡烘焙|1187|1338|c||49;24米cafe’|1252|1335|c||48;DYC 打咖啡 永康新總圖門市|1241|1377|c||41;MeToo咖啡小坊|1149|1538|c||49;凃小姐coffee shop|1300|1600|c||50;21目 自家咖啡烘培|1248|1515|c||50;MUMU CAFE 木木咖啡|1307|1753|c||49;品皇咖啡永康國民店|1251|1622|c||46;越南咖啡|1327|1575|c||44;MuMuCafé|1335|0585|c||48;GP咖啡|1481|0807|c||47;餉時光café|1447|0875|c||41;赫珈琲|1437|0948|c||48;老爹蔬食X拾叁珈琲|1392|0868|c||47;92度半咖啡 (安南號)|1269|1149|c||47;漫漫 咖啡&現萃茶&輕食|1389|1035|c||48;鄉棧咖啡|1372|1374|c||47;茶香世家|1266|1570|c||41;McCafé 咖啡-永康中山店|1248|1548|c||44;謝爸爸手工咖啡|1375|1631|c||46;RU coffee 果菜市場店|1459|0985|c||46;法船咖啡 Fachuan cafe|1410|0945|c||50;Raise Ann Coffee 瑞亦思•安|1413|1109|c||47;85度C咖啡蛋糕飲料麵包-台南安和店|1419|1162|c||46;旭旭舊 咖啡烘焙專賣店|1408|1410|c||49;吾喵CAFÉ|1241|0995|c||50;晨雨咖啡 SunRain Café|1202|1239|c||48;XI XI COFFEE|1186|0978|c||50;懮心咖啡|1174|1131|c||50;森兜風咖啡館|1185|1017|c||45;鄰里咖啡|1281|1120|c||40;尼嚎咖啡 輕食 占卜|1359|1137|c||50;多麼胖咖啡|0932|1283|c||46;桂花香茶坊|1186|1156|c||45;SKY BEAR 咖啡店|1172|0977|c||50;橋下休憩|1259|1056|c||43;雪山貓咖啡文賢旗艦店|1119|0981|c||43;無名茶藝|0922|1141|t||48;引李茶館|0915|1224|t||45;悠然居生活茶坊|1093|1058|t||42;玖二x十八 (十八品茶席)|1002|0961|t||50;壹二茶堂 One2teahouse|0913|1074|t||48;六合境 茶弥 SaBiSKi|0882|1071|t||48;海鷗茶館|0919|1084|t||46;有時甘杯|1012|1031|t||47;茶香世家|1093|1237|t||42;磨磨茶飲店 momocha|0957|1117|t||48;波哥茶飲|0918|1179|c||43;夥茶 Together Tea|0936|1011|t||49;問津茶館|0897|1100|t||48;乜料茶居|0946|0956|c||42;古丁原味品茶館GOODING大橋總店|1191|1278|t||43;T茶館|1212|1307|t||42;古丁原味品茶館-開元店|1116|1263|t||43;許家堡杏仁茶|1101|1247|t||43;茶山宴|1159|1089|t||50;古丁原味品茶館復國店|1143|1458|t||42;My老爹紅茶屋|0968|0987|t||48;瑞茗|1342|1108|t||50;津豪青草茶|0932|1292|t||45;Lys Tea 莉蒔|0981|0993|t||50;Before Check In|1008|0946|t||50;梅姐1+1茶坊|0900|1275|t||47;草字頭 - 天然草本茶攤車|1038|0906|t||47;台灣心茶館裕農店|0851|1250|t||47;金德春老茶莊|0967|1007|t||45;台南藝境茶莊|0949|1324|t||47;甲子園茶行|0993|1537|t||47;昱芝坊 古早味客家仙草|0857|1138|t||50;茶屋介|0969|0985|c||49;綠町抹茶甜點專門店|0905|1071|t||45;飲花茶室|0937|0978|t||47;京美人甘味屋|0928|0964|c||49;白雪珈琲店 Shira Yuki|0981|1023|c||48;若晞茶空間 Roche Tea Space|1021|0592|t||48;甲子園茶行-中正店|0926|1001|t||44;凝霓|0942|1043|t||50;心甛生活文化|0986|1074|t||47;好韻到 高山青茶連鎖專賣 大道店|1109|1162|t||50;勻成茶行|1156|1289|t||48;鴻宜茶行|1166|1217|t||50;金福祥製茶行|1108|1070|t||44;振發茶行|0908|1086|t||45;佳品茶行|1067|1100|t||43;文峰茶莊|0944|1057|t||43;茗之香茶行|0977|1021|t||49;峰茂茶行|0918|0977|t||47;子午林茶莊|1082|1068|t||50;悅碩豐 YUE SHUO FENG|0923|1036|t||50;銘茶藝|0930|1073|t||50;新東興茶業|1071|0935|t||50;文園茶行|0939|1070|t||43;元祥茶行|1066|1036|t||50;裕昇茶行|0964|0851|t||50;群生茗茶|1003|1037|t||50;品芳茶行|0815|1088|t||47;余記茶業|0958|0842|t||50;三喜茶業-台南店|1147|1084|t||50;rall.coffee|0934|0984|c||48;Moka Café|0880|0953|c||49;In house|0887|0970|c||49;溫刀鐵道-臺南店|0935|0984|c||49;海馬 hái bé|0930|0995|c||48;Mer Mer Coffee X 公館手作|0903|0993|c||46;藍晒圖WOo A. MO A.|0872|0970|c||48;不評論咖啡|0901|0965|c||50;留螢·Stayin Coffee|0940|1000|c||48;囂張飲食部|0930|0998|c||49;小鎮咖啡|0897|0965|c||47;叟卡宋 SOKA SONG|0927|1001|c||50;路果 RUGOs 臺南比司吉專門店|0932|1097|c||48;匙糖|0915|1106|c||49;最初的地方|0891|1082|c||48;Error22（鼴鼠）|0917|1059|c||45;REVIVAL COFFEE ROASTERS/溫故知新|0912|1055|c||44;品蓬咖啡|0896|1051|c||48;ami14朋友食室|0893|1083|c||49;雞與雞蛋花|0874|1055|c||48;HalF²半半°cafe|0926|1059|c||49;山洞咖啡 shandong|0909|1061|c||48;SabiSabi Coffee|0896|1066|c||47;全咖啡|0894|1084|c||50;鬍神咖啡窩|0884|1093|c||49;Nikai 二回|0973|1009|c||49;today|1007|0967|c||45;hōru Coffee Bar & Lounge Bar|0985|1025|c||49;77.Coffee|0949|0995|c||44;樸所PuSuo|0962|0989|c||50;媛喫茶|0963|0977|c||48;Swallow 嚥·台南|1003|1062|c||47;荷咖啡 Hoi café Tainan|1016|1154|c||49;鳳盒子Café|0942|1153|c||47;八筒甜室 Café|0969|1044|c||49;霜花亭Brunch Ｘ Ljus Kaffe|0965|1060|c||42;純潔|1003|1042|c||49;Woopen木盆 民族門市|0946|1114|c||49;月讀女僕咖啡-台南站前店|0997|1129|c||41;Paripari apt.|0958|1045|c||43;覓|0972|1213|c||45;羅伊斯珈琲|0938|1224|c||50;Sasadra cafe|0923|1174|c||50;橋上看書bRidge+|0920|1186|c||45;92度半咖啡（東門號）|0864|1192|c||48;c.t.dessert－台南甜點專賣|0860|1171|c||49;牛牛家2 休息片刻|0873|1165|c||50;日出東方|0846|1183|c||50;被愛咖啡|0872|1200|c||45;福島倶楽部/コーヒー|0862|1230|c||45;T&F 手作吐司 府連東路店|0845|1172|c||43;小紅杯咖啡館 台南民生店|0972|0912|c||48;CACO CAFE 台南南紡店|0915|1329|c||44;無所事事手作坊安南果菜攤位|1459|0991|c||50;翰林茶館（台南南紡購物中心店）|0915|1329|t||45`;
+const P=[];
+for(const s of RAW.split(';')){const a=s.split('|');const lat=22.9+(+a[1])/10000,lon=120.1+(+a[2])/10000;
+  P.push({id:P.length,n:a[0],lat,lon,t:a[3],c:a[3]==='c',x:a[4]==='p',g:(+a[5]||0)/10,k:a[0]+'@'+lat.toFixed(4)+','+lon.toFixed(4)})}
+let refreshAll=()=>{},INFO=false;
+fetch('shops.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{if(!Array.isArray(d)||d.length!==P.length)throw 0;
+  d.forEach((x,i)=>{P[i].a=x[0]||'';P[i].ap=!!x[1];P[i].i=x[2]||'';P[i].f=Array.isArray(x[3])?x[3]:[];P[i].y=Array.isArray(x[4])?x[4]:[];const m=/^(\S{1,3}區)/.exec(P[i].a);P[i].d=m?m[1]:''});INFO=true;refreshAll()})
+  .catch(()=>{const c=document.getElementById('credit');if(c)c.insertAdjacentText('afterbegin','地址與簡介載入失敗，請重新整理 · ')});
+const KEY='tn-night-v2';
+let M={};
+try{M=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){M={}}
+const VALID=new Set(P.map(p=>p.k));
+const prune=o=>{let n=0;for(const k of Object.keys(o))if(!VALID.has(k)){delete o[k];n++}return n};
+if(prune(M))try{localStorage.setItem(KEY,JSON.stringify(M))}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(M))}catch(e){}};
+const mark=p=>M[p.k]||{s:'',r:0};
+let ref=null,writing=false,dirty=false,timer=0,pending=false;
+const sync=$s=>{const el=document.getElementById('sync');if(el){el.textContent=$s[0];el.dataset.st=$s[1];el.hidden=$s[1]==='ok'}};
+const toList=()=>Object.entries(M).map(([k,v])=>[k,v.s||'',v.r||0]);
+const fromList=l=>{const o={};if(Array.isArray(l))for(const x of l){if(Array.isArray(x)&&typeof x[0]==='string'){const s=x[1]==='go'||x[1]==='no'?x[1]:'',r=Math.max(0,Math.min(5,x[2]|0));if(s||r)o[x[0]]={s,r}}}return o};
+async function push(){
+  if(!ref){pending=false;return}
+  if(writing){dirty=true;return}
+  writing=true;dirty=false;sync(['同步中…','busy']);
+  try{await ref.set({list:toList(),t:Date.now()});sync(['已存到雲端，手機電腦都看得到','ok'])}
+  catch(e){sync(['雲端儲存失敗，先存在這台裝置','err'])}
+  writing=false;if(dirty)push();else pending=false;
+}
+const save=()=>{saveLocal();pending=true;clearTimeout(timer);timer=setTimeout(push,600)};
+const setMark=(p,v)=>{if(!v.s&&!v.r)delete M[p.k];else M[p.k]=v;save()};
+const dataOf=s=>s&&typeof s.data==='function'?s.data():s;
+(async()=>{
+  sync(['連線雲端中…','busy']);
+  let db=null,user=null;
+  try{if(window.claude&&claude.use){[db,user]=await Promise.all([claude.use('db'),claude.use('user')])}}catch(e){}
+  if(!db||!user){sync(['標記存在這支手機裡','ok']);return}
+  try{
+    const id=await user.id();if(!id)throw 0;
+    ref=db.collection('data/users/'+id).doc('marks');
+    let to=setTimeout(()=>sync(['雲端回應太慢，先存在這台裝置','err']),10000);
+    const d=dataOf(await ref.get());clearTimeout(to);
+    const cloud=fromList(d&&d.list);
+    const stale=prune(cloud)>0;
+    const localOnly=stale||Object.keys(M).some(k=>!cloud[k]);
+    M=Object.assign({},M,cloud);saveLocal();refreshAll();
+    if(localOnly)push();else sync(['已存到雲端，手機電腦都看得到','ok']);
+    if(typeof ref.onSnapshot==='function')ref.onSnapshot(s=>{if(writing||pending)return;const d=dataOf(s);if(!d||!d.list)return;M=fromList(d.list);prune(M);saveLocal();refreshAll()});
+  }catch(e){ref=null;sync(['雲端連不上，先存在這台裝置','err'])}
+})();
+
+let filter='all',sel=null;
+const $=id=>document.getElementById(id);
+const tip=$('tip');
+const LM=[["台南機場",120.21566,22.94785,0,0],["奇美醫院",120.2219,23.02061,0,0],["赤崁樓",120.2026,22.9975,0,0],["孔廟",120.2036,22.9905,0,0],["安平老街",120.1615,23.001,0,0],["安平古堡",120.1606,23.0015,1,0],["臺南車站",120.2128,22.9971,0,0],["南紡購物中心",120.2337,22.9916,0,0],["永康車站",120.2532,23.0386,0,0],["成功大學",120.2185,22.9988,0,0],["林百貨",120.2026,22.9918,1,0],["神農街",120.1966,22.9975,1,0],["正興街",120.1976,22.9919,1,0],["國華街・永樂市場",120.1985,22.9958,2,0],["藍晒圖文創園區",120.1973,22.9873,1,0],["台南美術館二館",120.2012,22.9905,2,0],["漁光島",120.158,22.981,0,0],["台南文化中心",120.2238,22.9773,1,0],["億載金城",120.1597,22.9877,1,0],["奇美博物館",120.226,22.9346,0,0],["河樂廣場",120.1966,22.9944,2,0],["台南市政府",120.1855,22.9921,1,0],["東門城",120.2147,22.9871,2,0],["大南門",120.2034,22.9858,2,0],["安平樹屋",120.1597,23.0026,2,0],["延平郡王祠",120.20804,22.98795,2,0],["水交社文化園區",120.20208,22.97727,1,0],["中央軸帶公園",120.14434,23.04144,0,1],["文化景觀公園",120.14055,23.03929,0,1],["林默娘公園",120.15978,22.99535,0,1],["橋頭海灘公園",120.14471,22.99199,0,1],["臺灣歷史公園",120.2355,23.05887,0,1],["生態景觀公園",120.15584,23.03459,0,1],["臺南公園",120.2112,23.00222,0,1],["億載公園",120.15894,22.98884,0,1],["巴克禮紀念公園",120.2232,22.97122,0,1],["歷史水景公園",120.15679,23.00023,0,1],["忠孝運動公園",120.24122,23.01331,1,1],["探索教育公園",120.25937,23.0204,1,1],["永康體一運動公園",120.27422,23.0571,1,1],["水萍塭公園",120.19333,22.98647,1,1],["新宅公園",120.21007,23.05534,1,1],["開元公園",120.22279,23.00686,1,1],["永康公園",120.24412,23.00298,1,1],["歸仁運動公園",120.29762,22.96351,1,1],["時代公園",120.23178,22.99086,1,1],["新化體育公園",120.30571,23.03,1,1],["水月公園",120.19056,23.06196,1,1],["平實公園",120.23639,22.9953,1,1],["府平公園",120.17199,22.98766,1,1],["大恩公園",120.20885,22.96669,1,1],["東寧運動公園",120.22505,22.99228,1,1],["明和公園",120.18479,22.97498,1,1],["台江地景公園",120.20101,23.03105,2,1],["永祥公園",120.2201,23.01518,2,1],["水舞曼波小橋公園",120.23435,23.02217,2,1],["運河景觀公園",120.16661,22.9978,2,1],["健康綠洲公園",120.18338,22.98335,2,1],["小東公園",120.22577,23.00132,2,1],["麗池公園",120.22208,22.946,2,1],["仁德運動公園",120.25859,22.96771,2,1],["閱之森公園",120.23714,23.02389,2,1],["新生公園",120.21176,22.97701,2,1],["祥合公園",120.23308,23.00756,2,1],["東興公園",120.225,22.99743,2,1],["三角公園",120.21855,22.98348,2,1],["陽光公園",120.22843,22.96396,2,1],["札哈木原住民公園",120.16465,22.99525,2,1],["後甲公園",120.24309,22.99069,2,1],["南聖公園",120.24615,22.98857,2,1],["慶平公園",120.17993,22.99611,2,1],["運河星鑽公園",120.19059,22.9952,2,1],["世平一號公園",120.1492,22.99739,2,1],["馬雅各長青公園",120.18271,22.9842,2,1],["正生公園",120.18805,22.99079,2,1],["四季公園",120.15807,23.00259,2,1],["南門公園",120.20358,22.98654,2,1],["德光公園",120.21902,22.9804,2,1],["連雅堂紀念公園",120.19913,23.00317,2,1],["大愛公園",120.20753,23.03697,2,1],["喜樹生活公園",120.17896,22.94024,2,1],["安通公園",120.18868,23.02951,2,1],["吉安公園",120.19567,23.03087,2,1],["長榮公園",120.21959,23.00863,2,1],["長興生態公園",120.20759,23.00404,2,1],["文聖公園",120.24264,22.98288,2,1],["花園夜市",120.19957,23.00996,0,5],["大東夜市",120.21888,22.98289,0,5],["小北觀光夜市",120.20521,23.00536,1,5],["武聖夜市",120.1912,23.0047,1,5],["三山國王廟",120.20294,23.00132,2,4],["五妃廟",120.20496,22.98196,1,4],["北極殿",120.20466,22.99428,2,4],["全臺首邑縣城隍廟",120.20339,23.00002,2,4],["安平城隍廟",120.16347,22.99956,2,4],["小南城隍廟",120.21099,22.98555,2,4],["海城隍廟",120.17736,23.01264,2,4],["臺灣府城隍廟",120.20912,22.99215,1,4],["鎮山城隍廟",120.20573,23.00391,2,4],["祀典大天后宮",120.20174,22.99654,1,4],["大觀音亭",120.20611,22.99852,1,4],["台灣首廟天壇",120.2041,22.9937,1,4],["妙壽宮",120.16171,22.99976,2,4],["彌陀寺",120.21449,22.98864,2,4],["德化堂",120.20606,22.98926,2,4],["慈蔭亭",120.20101,22.99495,2,4],["普濟殿",120.19918,22.99881,2,4],["東嶽殿",120.20939,22.99047,2,4],["全台開基永華宮",120.20533,22.98981,2,4],["海安宮",120.19527,22.99724,2,4],["祀典武廟",120.2021,22.99657,1,4],["竹溪寺",120.20848,22.97744,1,4],["總趕宮",120.19988,22.99197,2,4],["臨水夫人媽廟",120.20707,22.98827,2,4],["興濟宮",120.20629,22.99847,2,4],["良皇宮",120.19827,22.99046,2,4],["萬福庵",120.20305,22.99618,2,4],["藥王廟",120.19489,22.9982,2,4],["西羅殿",120.19597,22.99693,2,4],["重慶寺",120.20355,22.99156,2,4],["金華府",120.19675,22.99742,2,4],["開元寺",120.2221,23.01113,1,4],["開基天后宮",120.2027,22.99957,1,4],["開基武廟",120.20101,22.99626,2,4],["開山宮",120.20042,22.99442,2,4],["風神廟",120.19568,22.99715,2,4],["安平開台天后宮",120.16062,23.00058,1,4],["鄭成功祖廟",120.20302,22.9926,2,4],["法華寺",120.20966,22.98374,1,4],["水仙宮",120.1982,22.997,2,4]];
+LM.sort((a,b)=>a[3]-b[3]||a[4]-b[4]);const LMZ=[0,13.4,14.6];
+const LN=[["日新溪",120.17941,22.96281,-0.005644,-0.000197,2,3],["竹溪",120.19927,22.96417,-0.001981,-0.001285,2,3],["竹溪",120.21387,22.98421,-0.000459,-4.5e-05,2,3],["鹽水溪",120.19567,23.02042,-0.007362,-0.002998,0,3],["鹽水溪",120.23082,23.04664,-0.005873,-0.003349,0,3],["鹽水溪",120.16922,23.00575,-0.003084,-0.001259,0,3],["鹽水溪",120.2745,23.05948,-0.00164,8.3e-05,0,3],["柴頭港溪",120.22479,22.99499,0.000696,0.003008,2,3],["柴頭港溪",120.21786,23.01838,-0.001503,0.000525,2,3],["虎頭溪",120.28764,23.05566,-0.001566,0.000849,1,3],["虎頭溪",120.31676,23.03485,-0.001055,0.00095,1,3],["嘉南大圳",120.29899,23.02586,-0.002486,-0.002821,1,3],["嘉南大圳",120.31414,23.04919,-0.001607,-0.002117,1,3],["潭頂溪",120.28636,23.06277,-0.001899,-0.00078,1,3],["許縣溪",120.30744,22.97753,-0.004756,0.003682,1,3],["許縣溪",120.28379,23.0458,-0.00073,0.003041,1,3],["許縣溪",120.29746,23.00246,-0.000528,0.001607,1,3],["許縣溪",120.28153,23.02169,-0.000468,0.000963,1,3],["三爺宮溪",120.24978,22.98847,-0.000874,-0.002418,1,3],["三爺宮溪",120.24101,22.95295,0.000462,-0.00228,1,3],["德慶溪",120.17186,23.00039,-0.005014,0.001745,2,3],["德慶溪",120.20772,22.99509,-0.003906,0.001297,2,3],["臺南運河",120.1835,22.9947,0.01,-0.0005,0,3],["中華路",120.22338,23.02029,0.002067,-0.001319,1,2],["中華路",120.296,23.06139,-0.000792,0.001575,1,2],["中華路",120.23357,23.00919,-0.000736,0.001189,1,2],["大同路",120.21753,22.95647,-0.000445,0.00362,1,2],["大同路",120.21493,22.97167,0.000272,-0.001132,1,2],["中正北路",120.26986,23.05233,0.003043,0.002502,1,2],["中正北路",120.24531,23.04163,0.002253,7.4e-05,1,2],["中正北路",120.29415,22.97964,-0.000562,0.001603,1,2],["中正北路",120.29396,22.99552,8.7e-05,0.0006,1,2],["中山路",120.30643,22.96472,-0.004641,0.001334,1,2],["中山路",120.27376,22.96914,-0.002955,0.000335,1,2],["中山路",120.24647,22.973,0.002583,-0.000764,1,2],["中山路",120.31457,23.04341,-0.00161,-0.00188,1,2],["中山路",120.2917,23.06825,-0.002058,-0.001233,1,2],["中山路",120.29658,23.03606,0.001922,0.000564,1,2],["中山路",120.20797,22.99433,0.001196,0.000813,1,2],["中山路",120.28962,22.96729,-0.001171,0.00013,1,2],["中華東路",120.22869,22.9802,0.0013,0.001482,1,2],["中華東路",120.23453,22.99621,0.00012,0.000991,1,2],["中山高速公路",120.24812,22.99514,9.7e-05,-0.005853,1,2],["中山高速公路",120.24939,23.01242,-0.001357,-0.004546,1,2],["中山高速公路",120.24904,22.95322,-0.000291,-0.003031,1,2],["中山高速公路",120.24854,22.97977,-0.000131,0.002136,1,2],["中山高速公路",120.24976,23.03249,0.000352,0.001985,1,2],["中山高速公路",120.25326,23.05773,-3.5e-05,-0.001843,1,2],["中山高速公路",120.25152,22.93778,-0.000448,0.001023,1,2],["安吉路",120.18996,23.05309,0.001012,0.004934,1,2],["安吉路",120.19139,23.06893,2e-06,-0.001337,1,2],["臺南支線高速公路",120.3108,23.06187,0.003216,0.00151,1,2],["臺南支線高速公路",120.27389,23.06771,0.002066,-0.001768,1,2],["臺南支線高速公路",120.2917,23.05845,0.00127,-0.000189,1,2],["中正南路",120.22287,23.02778,0.001138,0.001044,1,2],["中正南路",120.23406,23.03854,0.000994,0.000848,1,2],["北門路",120.21329,23.00249,0.000245,0.001219,1,2],["福爾摩沙高速公路",120.31986,22.99433,-0.000191,-0.001988,1,2],["福爾摩沙高速公路",120.3199,23.00913,-0.000146,-0.000877,1,2],["東西向快速公路 台南關廟線",120.30865,22.96039,0.00218,0.006427,1,2],["東西向快速公路 台南關廟線",120.29436,22.9375,-0.003114,-0.001104,1,2],["東西向快速公路 台南關廟線",120.23843,22.94077,-0.002195,-0.001817,1,2],["東西向快速公路 台南關廟線",120.25709,22.93836,-0.000927,0.000945,1,2],["金華路",120.19143,22.97992,-0.000113,-0.001491,1,2],["金華路",120.19571,23.00054,-0.000358,-0.000882,1,2],["金華路",120.18976,22.96443,-0.000103,-0.000667,1,2],["海佃路",120.19222,23.02111,0.00038,-0.00191,1,2],["海佃路",120.18853,23.03743,-0.000318,0.000974,1,2],["文賢路",120.19357,23.01587,0.000139,-0.000851,1,2],["中華西路",120.18377,22.96599,-2.4e-05,-0.002443,1,2],["中華西路",120.18642,22.98413,0.000244,0.001945,1,2],["中華西路",120.18676,22.99969,-0.000183,-0.001449,1,2],["成功路",120.19449,23.00276,0.001107,-0.001152,1,2],["中央路",120.21602,23.02292,0.000129,-0.000458,1,2],["安和路",120.21878,23.04973,0.000386,0.001604,1,2],["安和路",120.21318,23.03504,0.000503,0.001172,1,2],["安和路",120.21651,23.06858,-0.000524,0.001049,1,2],["智慧科學大道",120.278,22.94164,-0.001469,0.002923,1,2],["智慧科學大道",120.2885,23.05093,-8.2e-05,0.002778,1,2],["智慧科學大道",120.28356,23.00229,-0.000955,-0.001913,1,2],["智慧科學大道",120.2757,22.98578,-0.000758,-0.001938,1,2],["智慧科學大道",120.27208,22.96682,2.3e-05,0.001926,1,2],["智慧科學大道",120.28914,23.03579,-0.000128,0.001907,1,2],["智慧科學大道",120.28924,23.02101,9.1e-05,0.001208,1,2],["中山北路",120.26387,23.02844,-0.002184,-0.000751,1,2],["中山北路",120.27962,23.0315,-0.001918,-0.000534,1,2],["中正路",120.25855,22.98518,-0.000271,-0.002232,1,2],["中正路",120.25017,22.94412,-0.00057,-0.001587,1,2],["中正路",120.29819,23.0568,0.00074,-0.001478,1,2],["中正路",120.25282,22.95842,-6.1e-05,-0.000789,1,2],["安明路",120.17616,23.02092,-0.003987,0.004295,1,2],["安明路",120.15564,23.04246,0.004153,-0.003019,1,2],["中華北路",120.1856,23.00932,-0.000405,0.001423,1,2],["縱貫公路",120.28026,23.06098,-0.001331,-0.001079,1,2],["中山南路",120.23282,23.01406,-0.001496,-0.000463,1,2],["中山南路",120.24773,23.02132,-0.001242,-0.000423,1,2],["大目降大道",120.304,23.0525,-0.002998,-0.000507,1,2],["大目降大道",120.31995,23.04804,-0.000444,0.001414,1,2],["大目降大道",120.31021,23.02409,-0.001521,-0.000361,1,2],["關新路",120.30862,23.0037,0.000119,0.002283,1,2],["關新路",120.31018,22.98683,0.00068,-0.002119,1,2],["明興路",120.1856,22.9541,-0.00206,-0.006844,1,2],["明興路",120.18116,22.93955,-0.000119,-0.000394,1,2],["關仁路",120.31285,22.9706,0.000599,0.000782,1,2],["開元路",120.22145,23.00803,0.000829,0.000469,1,2],["台江大道",120.15454,23.06253,0.005975,-0.000366,1,2],["台江大道",120.17916,23.06117,-0.005201,0.000308,1,2],["濱南路",120.17571,22.93942,0.000492,-0.003179,1,2],["濱南路",120.18379,22.96036,8e-06,-0.002428,1,2],["忠孝路",120.30666,23.03831,0.001021,0.0002,1,2],["二仁路",120.22096,22.93888,-2e-06,-0.003153,1,2],["臺南都會區北外環道路",120.262,23.06024,-0.005075,-0.00077,1,2],["臺南都會區北外環道路",120.23488,23.0503,-0.001703,-0.00091,1,2],["南雄路",120.31964,22.97459,0.000956,-0.000536,1,2],["北安路",120.20634,23.04491,0.001773,0.00126,2,2],["北安路",120.21387,23.05851,0.000166,0.001858,2,2],["北安路",120.20437,23.03144,0.00023,-0.001669,2,2],["北安路",120.21002,23.01669,0.0011,-0.000731,2,2],["南門路",120.20366,22.98054,-8e-06,-0.001337,2,2],["健康路",120.17543,22.98349,-0.002535,0.00045,2,2],["健康路",120.1573,22.98197,-0.001295,-0.000885,2,2],["健康路",120.20631,22.98128,0.001469,-2e-05,2,2],["健康路",120.30629,23.03241,0.000793,-0.000825,2,2],["健康路",120.19222,22.9815,0.001064,-3.2e-05,2,2],["忠義路",120.20177,22.98384,-4.9e-05,-0.002464,2,2],["忠義路",120.26046,22.97579,0.001536,-0.000441,2,2],["忠義路",120.20602,23.00133,-0.000264,-0.000721,2,2],["永福路",120.20011,22.98324,-2e-06,-0.00125,2,2],["永福路",120.26138,23.01913,-0.000162,0.000538,2,2],["永福路",120.20172,22.99515,-0.000134,-0.000367,2,2],["西門路",120.1978,22.97126,4e-06,0.002386,2,2],["西門路",120.21141,23.01719,-0.001261,-0.001506,2,2],["西門路",120.20505,23.00457,0.001161,0.001558,2,2],["西門路",120.19762,22.9857,-2.3e-05,0.001123,2,2],["民權路",120.17894,22.9991,0.002388,-7.1e-05,2,2],["民權路",120.20269,22.99512,-0.001579,0.000519,2,2],["民權路",120.16654,23.00216,-0.001219,0.000422,2,2],["中華南路",120.20061,22.96493,0.003789,0.002384,2,2],["中華南路",120.18618,22.96169,0.001483,2.8e-05,2,2],["中華南路",120.21254,22.97137,-0.001029,-0.000849,2,2],["永華路",120.25789,23.02028,-0.000974,-0.002084,2,2],["永華路",120.18576,22.98915,0.002061,-0.000259,2,2],["永華路",120.15791,22.99109,-0.001654,-0.000337,2,2],["永華路",120.17173,22.99108,-0.000849,0.000105,2,2],["永華路",120.25958,23.00838,5.2e-05,0.000507,2,2],["公園路",120.26268,23.01385,-0.001144,-0.000172,2,2],["公園路",120.29538,22.96354,-0.001051,-0.000377,2,2],["公園路",120.30737,23.02954,-0.0011,-0.000165,2,2],["公園路",120.21006,23.00685,-0.000263,0.000843,2,2],["公園路",120.21587,23.01885,-9.9e-05,-0.00045,2,2],["公園路",120.20558,22.99483,0.0001,0.000441,2,2],["東豐路",120.22595,23.00218,0.002022,-0.000316,2,2],["崇德路",120.22756,22.95843,4.6e-05,-0.001709,2,2],["崇德路",120.2226,22.97746,0.00109,-0.000765,2,2],["永大路",120.25776,22.99662,-0.000917,-0.002274,2,2],["永大路",120.25988,23.03161,0.000272,-0.001988,2,2],["永大路",120.26327,23.01563,0.000445,-0.00147,2,2],["長榮路",120.22225,22.99933,0.000179,0.001997,2,2],["長榮路",120.21923,22.9877,-0.000283,-0.000807,2,2],["長榮路",120.21886,23.01278,-0.000685,2.9e-05,2,2],["府連路",120.2101,22.98311,0.000764,0.001184,2,2],["裕農路",120.24591,22.99027,-0.001889,-0.000368,2,2],["裕農路",120.23139,22.98783,0.000801,0.000378,2,2],["青年路",120.21713,22.99118,-0.001092,7e-05,2,2],["東門路",120.23244,22.97891,-0.002004,0.001453,2,2],["東門路",120.21969,22.98636,0.000993,-0.00031,2,2],["大灣路",120.26082,23.00056,-0.001505,-0.000291,2,2],["大灣路",120.26961,23.01001,-0.000597,-0.000919,2,2],["文平路",120.17854,22.99172,-0.000262,-0.001736,2,2],["民生路",120.19152,22.99686,0.002604,-0.000834,2,2],["民生路",120.30992,23.03821,0.00071,-0.000911,2,2],["民生路",120.20367,22.99318,-0.000943,0.000256,2,2],["府前路",120.2039,22.98918,-0.001258,0.000265,2,2],["府前路",120.18804,22.99245,0.000987,-0.000185,2,2],["慶平路",120.18326,22.99695,-0.00198,0.000123,2,2],["慶平路",120.17014,22.99756,0.001096,-0.000203,2,2],["華平路",120.17556,23.00464,-5.2e-05,-0.001124,2,2],["華平路",120.17474,22.98881,-0.000159,-0.001113,2,2],["夏林路",120.19525,22.97912,-8.4e-05,0.001479,2,2],["新興路",120.18459,22.97361,0.001046,0.000553,2,2],["新興路",120.19627,22.97892,0.000571,0.000401,2,2],["小東路",120.21963,23.00081,0.00183,-0.000126,2,2],["小東路",120.23732,22.9984,0.001493,2.2e-05,2,2],["復興路",120.24565,22.99855,0.001572,-0.0,2,2],["林森路",120.22433,22.9972,0.000188,0.002313,2,2],["林森路",120.21323,22.98155,-0.002088,-0.000616,2,2],["東平路",120.23046,22.99523,0.001097,-0.000155,2,2],["大學路",120.22348,22.99587,0.000968,-6.9e-05,2,2],["海安路",120.20019,23.01684,0.000113,-0.001708,2,2],["海安路",120.19977,23.00308,-0.000437,-0.001055,2,2],["海安路",120.19497,22.98811,3.8e-05,0.000904,2,2],["建平路",120.18351,22.99389,-0.000261,-0.001052,2,2],["建平路",120.18125,22.9823,-6.1e-05,-0.000431,2,2],["怡平路",120.17784,22.99333,0.001627,-0.000195,2,2],["育平路",120.16757,22.9967,-3.9e-05,0.002098,2,2],["富強路",120.27277,23.01502,-0.000532,-0.000861,2,2],["忠孝北路",120.30125,22.96774,-0.000969,0.001228,2,2],["府東街",120.21395,22.9873,-0.001734,0.000538,2,2],["公學路",120.19277,23.0683,0.000768,1.8e-05,2,2],["西和路",120.18984,23.00118,-0.001248,-0.000791,2,2],["民德路",120.20394,23.0044,-0.000862,0.000922,2,2],["環河街",120.19205,22.99298,0.000221,0.000901,2,2],["友愛街",120.19382,22.99264,0.00133,-0.000262,2,2],["光州路",120.16006,22.99016,-0.00028,0.001533,2,2],["崇明路",120.22371,22.97382,0.000812,-0.000715,2,2],["前鋒路",120.21494,23.00312,-0.000154,-0.000961,2,2],["前鋒路",120.21271,22.98948,5.9e-05,0.000467,2,2],["西勢路",120.27994,23.02071,0.000962,-2e-06,2,2],["保吉路",120.27506,23.00462,0.001559,0.000852,2,2],["崑大路",120.25585,22.99819,-0.002124,0.000297,2,2],["勝利路",120.26895,22.95397,0.00271,-0.000646,2,2],["勝利路",120.21832,22.99775,9.5e-05,0.001342,2,2],["勝利路",120.2549,22.95876,0.001317,-0.000517,2,2],["保大路",120.28277,22.99673,-0.002066,-0.000276,2,2],["民族路",120.27338,23.00121,-0.000958,0.001058,2,2],["大灣東路",120.26284,22.99926,-0.003139,-0.00095,2,2],["安平路",120.17879,22.99835,-0.001947,-0.000129,2,2],["安平路",120.15412,22.998,0.00127,0.000273,2,2],["東寧路",120.21859,22.99226,-0.001167,9.4e-05,2,2],["東寧路",120.23184,22.98884,-0.000734,0.000232,2,2],["大安街",120.26461,23.01182,-0.000278,0.000929,2,2],["大智路",120.29893,23.03389,0.000765,0.000715,2,2]];
+const COL={no:[150,155,165],c:[255,214,0],t:[0,214,170]},GOLD=[10,124,255];
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const note=t=>{$('credit').insertAdjacentText('afterbegin',t+' · ')};
+function visible(p){const m=mark(p);
+  if(filter==='c')return p.t==='c';if(filter==='t')return p.t==='t';
+  if(filter==='go')return m.s==='go';if(filter==='no')return m.s==='no';
+  if(filter==='none')return!m.s;if(filter==='yt')return!!(p.y&&p.y.length);return true}
+
+/* ---- 座標：以台南市中心為原點的公尺座標，x 向東、z 向南 ---- */
+const C0=120.205,C1=23.0,KX=111320*Math.cos(23*Math.PI/180),KY=110540;
+const wx=lon=>(lon-C0)*KX,wz=lat=>-(lat-C1)*KY;
+const D2R=Math.PI/180;
+const interp=(z,stops)=>{if(z<=stops[0][0])return stops[0][1];for(let i=1;i<stops.length;i++){const[a,va]=stops[i-1],[b,vb]=stops[i];if(z<=b)return va+(vb-va)*(z-a)/(b-a)}return stops[stops.length-1][1]};
+
+/* 視角狀態：zoom 沿用地圖慣例（12≈全市，17≈街區） */
+const S={x:wx(120.212),z:wz(23.002),zoom:12.2,pitch:0,bearing:0};
+const BX=[wx(120.10),wx(120.32)],BZ=[wz(23.07),wz(22.93)];
+const clampS=()=>{S.zoom=Math.min(17.5,Math.max(10.8,S.zoom));S.pitch=Math.min(60,Math.max(0,S.pitch));
+  S.x=Math.min(BX[1],Math.max(BX[0],S.x));S.z=Math.min(BZ[1],Math.max(BZ[0],S.z))};
+const distOf=z=>11000*2**(12.2-z);
+
+let renderer=null,scene,camera,W=0,H=0,DPR=1,city=null,halo=null,core=null,shown=[],spos=[];
+
+const lmEls=[];const ring=document.createElement('div');ring.className='selring';ring.hidden=true;document.body.appendChild(ring);
+const hereEl=document.createElement('div');hereEl.className='hereDot';hereEl.hidden=true;let HERE=null;
+
+function updateCam(){
+  const d=distOf(S.zoom),p=S.pitch*D2R,b=S.bearing*D2R,ux=Math.sin(b),uz=-Math.cos(b),hz=d*Math.sin(p);
+  camera.position.set(S.x-ux*hz,d*Math.cos(p),S.z-uz*hz);camera.up.set(ux,0,uz);camera.lookAt(S.x,0,S.z);
+  camera.near=Math.max(5,d/60);camera.far=d*12+30000;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  scene.fog.near=d*(1.1+S.pitch/60*0.3);scene.fog.far=d*(S.pitch>5?3.6:12);
+  if(city)city.scale.y=interp(S.zoom,[[11,2.6],[13,1.6],[15,1]]);
+}
+const V3=()=>new THREE.Vector3();
+const tmp=V3();
+function toScreen(x,y,z){tmp.set(x,y,z).project(camera);return[(tmp.x+1)/2*W,(1-tmp.y)/2*H,tmp.z]}
+const ray=new THREE.Raycaster();
+function groundAt(sx,sy){ray.setFromCamera({x:sx/W*2-1,y:-(sy/H*2-1)},camera);const o=ray.ray.origin,d=ray.ray.direction;
+  if(d.y>-1e-3)return null;const t=-o.y/d.y;if(t>distOf(S.zoom)*8)return null;return[o.x+d.x*t,o.z+d.z*t]}
+
+/* ---- 店家光點：自己的著色器，發光暈＋亮核心，永遠畫在建築之上 ---- */
+const VS='attribute vec3 acol;attribute float asz;attribute float aal;uniform float uS;varying vec3 vC;varying float vA;void main(){vC=acol;vA=aal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_PointSize=asz*uS;}';
+const FS_H='varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-0.5)*2.0;if(d>1.0)discard;float a=vA*pow(1.0-d,1.2);gl_FragColor=vec4(vC,a);}';
+const FS_C='varying vec3 vC;varying float vA;float star(vec2 p,float r){const vec4 k=vec4(-0.5,0.8660254038,0.5773502692,1.7320508076);p=abs(p);p-=2.0*min(dot(k.xy,p),0.0)*k.xy;p-=2.0*min(dot(k.yx,p),0.0)*k.yx;p-=vec2(clamp(p.x,r*k.z,r*k.w),r);return length(p)*sign(p.y);}void main(){vec2 p=(gl_PointCoord-0.5)*2.0*vec2(1.0,-1.0);float d=star(p,0.46);if(d>0.04)discard;float a=1.0-smoothstep(0.01,0.04,d);vec3 c=mix(vC,vec3(0.07,0.09,0.17),smoothstep(-0.115,-0.085,d));gl_FragColor=vec4(c,vA*a);}';
+function pointsMat(fs,add){return new THREE.ShaderMaterial({uniforms:{uS:{value:1}},vertexShader:VS,fragmentShader:fs,transparent:true,depthTest:false,depthWrite:false,
+  blending:THREE.NormalBlending})}
+function buildStores(){
+  shown=[];const L=[];
+  for(const p of P){if(!visible(p))continue;const m=mark(p);L.push([p,m,m.s==='go'?2:m.s==='no'?0:1])}
+  L.sort((a,b)=>a[2]-b[2]);
+  const n=L.length,pos=new Float32Array(n*3),col=new Float32Array(n*3),hc=new Float32Array(n*3),sz=new Float32Array(n),ha=new Float32Array(n),ca=new Float32Array(n);
+  L.forEach(([p,m],i)=>{shown.push(p);const k=m.s==='no'?'no':p.t,c=COL[k];
+    pos[i*3]=wx(p.lon);pos[i*3+1]=1;pos[i*3+2]=wz(p.lat);col.set([c[0]/255,c[1]/255,c[2]/255],i*3);const h=m.s==='go'?GOLD:[255,255,255];hc.set([h[0]/255,h[1]/255,h[2]/255],i*3);
+    sz[i]=1+0.22*m.r+(m.s==='go'?0.5:m.s==='no'?-0.4:0);ha[i]=m.s==='go'?0.85:m.s==='no'?0.25:0.55;ca[i]=m.s==='no'?0.5:0.95});
+  const mk=(old,al,fs,add,cc)=>{if(old){scene.remove(old);old.geometry.dispose()}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('acol',new THREE.BufferAttribute(cc,3));
+    g.setAttribute('asz',new THREE.BufferAttribute(sz,1));g.setAttribute('aal',new THREE.BufferAttribute(al,1));
+    const o=new THREE.Points(g,old?old.material:pointsMat(fs,add));o.frustumCulled=false;o.renderOrder=add?10:11;scene.add(o);return o};
+  halo=mk(halo,ha,FS_H,true,hc);core=mk(core,ca,FS_C,false,col);
+  spos=shown.map(p=>[wx(p.lon),wz(p.lat)]);
+}
+
+let raf=0,dirtyStores=true;
+function render(){raf=0;if(!renderer)return;
+  if(dirtyStores){dirtyStores=false;buildStores()}
+  updateCam();
+  halo.material.uniforms.uS.value=2*interp(S.zoom,[[10,4.5],[13,10],[16,26]])*DPR;
+  core.material.uniforms.uS.value=interp(S.zoom,[[10,7.5],[13,11],[16,22]])*DPR;
+  renderer.render(scene,camera);
+  const placed=[];for(const o of lmEls){const[el,x,z,mz]=o;let ok=S.zoom>=mz,sx=0,sy=0,ang=0,bw=o.w,bh=o.h;
+    if(ok){const r=toScreen(x,0,z);sx=r[0];sy=r[1];ok=r[2]<1&&sx>-80&&sx<W+80&&sy>-30&&sy<H+30}
+    if(ok&&o.dir){const k=distOf(S.zoom)*0.02,r2=toScreen(x+o.dir[0]*k,0,z+o.dir[1]*k);ang=Math.atan2(r2[1]-sy,r2[0]-sx)*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
+      const c=Math.abs(Math.cos(ang*D2R)),sn=Math.abs(Math.sin(ang*D2R));bw=o.w*c+o.h*sn;bh=o.w*sn+o.h*c}
+    if(ok){const bx=sx-bw/2,by=sy-bh/2;for(const b of placed){if(bx<b[0]+b[2]+6&&bx+bw+6>b[0]&&by<b[1]+b[3]+3&&by+bh+3>b[1]){ok=false;break}}if(ok)placed.push([bx,by,bw,bh])}
+    el.hidden=!ok;if(ok)el.style.transform=`translate(${sx-o.w/2}px,${sy-o.h/2}px)`+(ang?` rotate(${ang.toFixed(1)}deg)`:'')}
+  if(sel){const[sx,sy,sz]=toScreen(wx(sel.lon),1,wz(sel.lat));const r=interp(S.zoom,[[10,7],[13,11],[16,20]]);ring.hidden=sz>=1;
+    ring.style.cssText=`width:${2*r}px;height:${2*r}px;transform:translate(${sx-r}px,${sy-r}px)`}else ring.hidden=true;
+  if(HERE){const[hx,hy,hz]=toScreen(HERE[0],1,HERE[1]);hereEl.hidden=hz>=1;hereEl.style.transform=`translate(${hx-9}px,${hy-9}px)`}else hereEl.hidden=true;
+}
+const req=()=>{if(!raf)raf=requestAnimationFrame(render)};
+const reqStores=()=>{dirtyStores=true;req()};
+
+function counts(){let g=0,n=0,r=0;for(const p of P){const m=mark(p);if(m.s==='go')g++;if(m.s==='no')n++;if(m.r)r++}
+  $('nGo').textContent=g;$('nNo').textContent=n;$('nRate').textContent=r}
+counts();
+function refresh(){counts();reqStores();if(sel)fillSheet(sel);if(!$('list').hidden)renderList()}
+refreshAll=refresh;
+
+/* ---- 城市：OSM 建築擠出成一整塊網格，道路、水、公園鋪在地面 ---- */
+const ROOF=[[241,217,181],[232,183,150],[214,228,196],[201,219,233],[243,201,196],[236,226,208],[247,226,160],[222,206,232]];
+const hcol=(h,i)=>{const base=ROOF[(i*2654435761>>>0)%ROOF.length];
+  const st=[[0,base],[18,base],[40,[240,160,120]],[90,[110,160,220]]];
+  let a=st[0],b=st[st.length-1];for(let k=1;k<st.length;k++){if(h<=st[k][0]){a=st[k-1];b=st[k];break}}
+  const t=b[0]===a[0]?0:Math.min(1,Math.max(0,(h-a[0])/(b[0]-a[0])));return a[1].map((v,k)=>(v+(b[1][k]-v)*t)/255)};
+function buildCity(d){
+  const[LON0,LAT0,Q]=d.o;
+  const line=a=>{const r=[];let x=0,y=0;for(let i=0;i+1<a.length;i+=2){x+=a[i];y+=a[i+1];r.push([wx(LON0+x/Q),wz(LAT0+y/Q)])}return r};
+  const unclose=r=>{if(r.length>1){const f=r[0],l=r[r.length-1];if(f[0]===l[0]&&f[1]===l[1])r=r.slice(0,-1)}return r};
+  const group=new THREE.Group();
+  /* 建築 */
+  const P3=[],C3=[];
+  d.b.forEach((a,i)=>{const rg=unclose(line(a.slice(1)));if(rg.length<3)return;
+    let h=a[0];if(!h){const s=Math.sin(i*12.9898+rg.length*78.233)*43758.5453;h=4+Math.round((s-Math.floor(s))*(i%9===0?24:10))}
+    const c=hcol(h,i),cb=c.map(v=>v*0.62),cr=c.map(v=>Math.min(1,v*1.06+0.04));
+    for(let j=0;j<rg.length;j++){const[x1,z1]=rg[j],[x2,z2]=rg[(j+1)%rg.length];
+      const ex=x2-x1,ez=z2-z1,ln=Math.hypot(ex,ez)||1,sh=0.6+0.4*Math.abs((-ez*0.6+ex*0.8)/ln);
+      const top=c.map(v=>v*(0.55+0.4*sh)),bot=cb.map(v=>v*(0.55+0.4*sh));
+      P3.push(x1,0,z1,x2,0,z2,x2,h,z2, x1,0,z1,x2,h,z2,x1,h,z1);
+      C3.push(...bot,...bot,...top,...bot,...top,...top)}
+    let tri;try{tri=THREE.ShapeUtils.triangulateShape(rg.map(([x,z])=>new THREE.Vector2(x,z)),[])}catch(e){tri=[]}
+    for(const t of tri)for(const k of t){P3.push(rg[k][0],h,rg[k][1]);C3.push(...cr)}});
+  const gb=new THREE.BufferGeometry();gb.setAttribute('position',new THREE.Float32BufferAttribute(P3,3));gb.setAttribute('color',new THREE.Float32BufferAttribute(C3,3));
+  const bm=new THREE.Mesh(gb,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  /* 平面多邊形 */
+  const flat=(arr,y,color)=>{const p=[];for(const a of arr){const rg=unclose(line(a));if(rg.length<3)continue;let tri;try{tri=THREE.ShapeUtils.triangulateShape(rg.map(([x,z])=>new THREE.Vector2(x,z)),[])}catch(e){continue}
+      for(const t of tri)for(const k of t)p.push(rg[k][0],y,rg[k][1])}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))};
+  /* 線條：寬度用公尺做成帶狀，再疊一條 1px 細線讓遠處也看得到 */
+  const ribbons=(arr,wOf,y,color,lc)=>{const p=[],l=[];for(const a of arr){const pts=line(a.slice(1)),w=wOf(a[0])/2;
+      for(let j=0;j+1<pts.length;j++){const[x1,z1]=pts[j],[x2,z2]=pts[j+1];const dx=x2-x1,dz=z2-z1,ln=Math.hypot(dx,dz)||1,nx=-dz/ln*w,nz=dx/ln*w;
+        p.push(x1+nx,y,z1+nz,x2+nx,y,z2+nz,x2-nx,y,z2-nz, x1+nx,y,z1+nz,x2-nx,y,z2-nz,x1-nx,y,z1-nz);l.push(x1,y+0.1,z1,x2,y+0.1,z2)}}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    const gl=new THREE.BufferGeometry();gl.setAttribute('position',new THREE.Float32BufferAttribute(l,3));
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}));
+    const s=new THREE.LineSegments(gl,new THREE.LineBasicMaterial({color:lc,transparent:true,opacity:0.8}));return[m,s]};
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(80000,80000).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xe8ebe0}));
+  ground.position.y=-0.5;scene.add(ground);
+  const flatG=new THREE.Group();
+  flatG.add(flat(d.p,0.1,0xb5dc9a),flat(d.w,0.2,0x86c3ea));
+  flatG.add(...ribbons(d.l,k=>k===1?30:12,0.25,0x86c3ea,0x6fb3df));
+  flatG.add(...ribbons(d.r,k=>[7,11,16,22][k]||7,0.3,0xffffff,0xc9c6b8));
+  scene.add(flatG);
+  group.add(bm);scene.add(group);city=group;
+}
+
+/* ---- 動畫 ---- */
+let anim=0;
+function animateTo(to,ms){cancelAnimationFrame(anim);const s={...S},t0=performance.now(),d=RM?1:ms;
+  const step=t=>{const u=Math.min(1,(t-t0)/d),e=1-(1-u)**3;for(const k in to)S[k]=s[k]+(to[k]-s[k])*e;clampS();req();if(u<1)anim=requestAnimationFrame(step)};anim=requestAnimationFrame(step)}
+function easeTo(lon,lat,z){animateTo({x:wx(lon),z:wz(lat),zoom:z},900)}
+const zoomNow=()=>S.zoom;
+function pick(sx,sy){let best=null,bd=18*18;for(let i=0;i<shown.length;i++){const[x,y,z]=toScreen(spos[i][0],1,spos[i][1]);if(z>=1)continue;const d=(x-sx)**2+(y-sy)**2;if(d<bd){bd=d;best=shown[i]}}return best}
+
+let is3d=true;
+function setMode(v){is3d=v;$('mode').textContent=v?'切換平面':'切換立體';$('mode').setAttribute('aria-pressed',String(!v));
+  animateTo(v?{pitch:52,bearing:-14}:{pitch:0,bearing:0},1200)}
+$('mode').onclick=()=>setMode(!is3d);
+
+/* ---- 操作：左鍵拖曳平移，右鍵（或 Ctrl/Shift＋拖曳）旋轉傾斜，滾輪縮放；觸控單指平移、雙指縮放旋轉、雙指上下傾斜 ---- */
+function zoomAt(sx,sy,dz){updateCam();const g=groundAt(sx,sy);S.zoom+=dz;clampS();updateCam();const g2=groundAt(sx,sy);
+  if(g&&g2){S.x+=g[0]-g2[0];S.z+=g[1]-g2[1];clampS()}req()}
+function bindInput(cv){
+  const ptr=new Map();let moved=0,rot=false,prev=null;
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('pointerdown',e=>{cancelAnimationFrame(anim);cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;
+    rot=e.pointerType==='mouse'&&(e.button===2||e.ctrlKey||e.shiftKey);prev=null;tip.style.display='none'});
+  cv.addEventListener('pointermove',e=>{
+    if(!ptr.has(e.pointerId)){if(!renderer)return;const p=pick(e.clientX,e.clientY);cv.style.cursor=p?'pointer':'grab';
+      if(p){tip.textContent=p.n;tip.style.display='block';tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+10)+'px'}else tip.style.display='none';return}
+    const o=ptr.get(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);const dx=e.clientX-o[0],dy=e.clientY-o[1];
+    if(ptr.size===1){moved+=Math.abs(dx)+Math.abs(dy);
+      if(rot){S.bearing+=dx*0.3;S.pitch-=dy*0.25;clampS();req();return}
+      updateCam();const a=groundAt(o[0],o[1]),b=groundAt(e.clientX,e.clientY);if(a&&b){S.x+=a[0]-b[0];S.z+=a[1]-b[1];clampS()}req()}
+    else if(ptr.size===2){moved+=99;const[a,b]=[...ptr.values()];const cur={d:Math.hypot(a[0]-b[0],a[1]-b[1]),ang:Math.atan2(b[1]-a[1],b[0]-a[0]),mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2};
+      if(prev){const da=cur.ang-prev.ang;if(Math.abs(da)<1)S.bearing-=da/D2R;S.pitch-=(cur.my-prev.my)*0.25;clampS();if(prev.d>0)zoomAt(cur.mx,cur.my,Math.log2(cur.d/prev.d))}
+      prev=cur}});
+  const up=e=>{if(ptr.size===1&&moved<6&&renderer){const p=pick(e.clientX,e.clientY);if(p)open(p)}ptr.delete(e.pointerId);prev=null};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptr.delete(e.pointerId);prev=null});
+  cv.addEventListener('pointerleave',()=>{tip.style.display='none'});
+  cv.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(anim);zoomAt(e.clientX,e.clientY,-e.deltaY*(e.deltaMode?0.05:0.002))},{passive:false});
+  cv.addEventListener('dblclick',e=>zoomAt(e.clientX,e.clientY,1));
+}
+
+function size(){if(!renderer)return;DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;renderer.setPixelRatio(DPR);renderer.setSize(W,H);camera.aspect=W/H;req()}
+function boot(){
+  const host=$('map');
+  if(!window.THREE){note('3D 元件載入失敗，請重新整理');return}
+  try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){renderer=null;note('這台裝置的瀏覽器不支援 WebGL，無法顯示 3D 地圖');return}
+  host.appendChild(renderer.domElement);renderer.domElement.style.cssText='display:block;touch-action:none;cursor:grab';
+  scene=new THREE.Scene();scene.background=new THREE.Color(0xd4e9f7);scene.fog=new THREE.Fog(0xd4e9f7,1e4,4e4);
+  camera=new THREE.PerspectiveCamera(40,1,10,1e5);
+  const KP={0:0,5:1,4:2,3:3,1:4,2:5},ALL=[];
+  for(const[t,lo,la,tier,kind]of LM)ALL.push({t,lo,la,tier,kind});
+  for(const[t,lo,la,dx,dy,tier,kind]of LN)ALL.push({t,lo,la,tier,kind,dx,dy});
+  ALL.sort((a,b)=>a.tier-b.tier||KP[a.kind]-KP[b.kind]);
+  for(const a of ALL){const el=document.createElement('div');el.className='lm'+(['',' park',' road',' river',' temple',' market'][a.kind]);if(a.tier===0&&a.kind!==2&&a.kind!==3)el.classList.add('big');el.textContent=a.t;host.appendChild(el);
+    const o=[el,wx(a.lo),wz(a.la),LMZ[a.tier]];o.w=el.offsetWidth||60;o.h=el.offsetHeight||18;
+    if(a.dx!==undefined){const vx=wx(a.lo+a.dx)-wx(a.lo),vz=wz(a.la+a.dy)-wz(a.la),m=Math.hypot(vx,vz)||1;o.dir=[vx/m,vz/m]}
+    lmEls.push(o)}
+  host.appendChild(ring);host.appendChild(hereEl);
+  addEventListener('resize',size);size();bindInput(renderer.domElement);
+  fetch('city.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{buildCity(d);req();
+    setTimeout(()=>{if(is3d)animateTo({pitch:52,bearing:-14,zoom:S.zoom+0.35},2400)},300)
+  }).catch(e=>{note('城市建築載入失敗，只顯示店家');if(is3d)animateTo({pitch:45,bearing:-14},1500)});
+}
+let geoNoted=false;
+function startGeo(){try{if(!navigator.geolocation)return;
+  navigator.geolocation.watchPosition(pos=>{const la=pos.coords.latitude,lo=pos.coords.longitude;
+    const inside=la>=22.93&&la<=23.07&&lo>=120.10&&lo<=120.32;HERE=inside?[wx(lo),wz(la)]:null;req();
+    if(!inside&&!geoNoted){geoNoted=true;const km=Math.round(Math.hypot((la-23.0)*110.54,(lo-120.205)*101.8));
+      const n=document.createElement('div');n.className='geoNote';n.textContent='已取得你的位置，但你不在地圖範圍內（距台南市中心約 '+km+' 公里）';document.body.appendChild(n);setTimeout(()=>n.remove(),7000)}},
+    ()=>{HERE=null;req()},{enableHighAccuracy:true,maximumAge:30000,timeout:20000})}catch(e){}}
+startGeo();
+boot();
+
+
+const SL=['還沒評','不推','普通','還可以','好喝','必去'];
+function selText(el){try{const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r)}catch(e){}}
+let sortBy='g',gAsc=false,nDesc=false,distSel='';const STROKE=new Intl.Collator('zh-Hant-u-co-stroke');
+function renderList(){
+  const qv=$('q').value.trim().toLowerCase();const L=P.filter(p=>visible(p)&&(!distSel||p.d===distSel)&&(!qv||p.n.toLowerCase().includes(qv)||(p.a&&p.a.toLowerCase().includes(qv))));
+  if(sortBy==='g')L.sort((a,b)=>(gAsc?a.g-b.g:b.g-a.g)||STROKE.compare(a.n,b.n));
+  else if(sortBy==='d')L.sort((a,b)=>STROKE.compare(a.d||'~',b.d||'~')||b.g-a.g);
+  else L.sort((a,b)=>nDesc?STROKE.compare(b.n,a.n):STROKE.compare(a.n,b.n));
+  $('listN').textContent='目前篩選：'+L.length+' 家'+(INFO?'':'（地址載入中…）');
+  const ol=$('listItems');ol.textContent='';const frag=document.createDocumentFragment();
+  for(const p of L){const m=mark(p),li=document.createElement('li'),b=document.createElement('button');
+    const h=document.createElement('div');h.className='li-h';const nb=document.createElement('b');const dot=document.createElement('span');dot.className='dot';
+    dot.style.background=m.s==='go'?'#0a7cff':m.s==='no'?'#9aa0ab':p.c?'#ffd600':'#00d6aa';nb.append(dot,p.n);
+    const sm=document.createElement('small');sm.textContent=(p.g?'G '+p.g.toFixed(1):'無評分');if(m.r){const st=document.createElement('span');st.className='lst';st.textContent='★'.repeat(m.r);sm.append(' · ',st)}if(p.y&&p.y.length){const yy=document.createElement('span');yy.className='li-y';yy.textContent=' · ▶'+p.y.length;sm.append(yy)}h.append(nb,sm);
+    const ad=document.createElement('div');ad.className='li-a';ad.textContent=(p.a?'臺南市'+p.a:'')+(p.ap?'（依座標推估）':'');
+    const it=document.createElement('div');it.className='li-i';it.textContent=p.i||'';
+    b.append(h,ad,it);b.onclick=()=>{easeTo(p.lon,p.lat,Math.max(zoomNow(),15.5));open(p);if(innerWidth<760)$('list').hidden=true};
+    li.append(b);frag.append(li)}
+  if(!L.length){const li=document.createElement('li');li.style.cssText='color:#586276;font-size:14px;padding:14px 8px';li.textContent=qv?'找不到符合「'+qv+'」的店家':'目前篩選沒有店家';frag.append(li)}
+  ol.append(frag);
+}
+$('listBtn').onclick=()=>{$('list').hidden=false;renderList();$('listClose').focus()};
+$('listClose').onclick=()=>{$('list').hidden=true;$('listBtn').focus()};
+function sortLabels(){const q=s=>$('sorts').querySelector('[data-s="'+s+'"]');
+  q('g').textContent='Google 評分 '+(gAsc?'↑':'↓');
+  q('d').textContent='依行政區'+(distSel?'：'+distSel:'')+' ▾';
+  q('n').textContent='依店名 '+(nDesc?'↓':'↑');
+  for(const c of $('sorts').querySelectorAll('.chip'))c.setAttribute('aria-pressed',c.dataset.s==='d'?!!distSel:c.dataset.s===sortBy)}
+function showDists(){const box=$('dists');box.textContent='';const cnt={};for(const p of P)if(visible(p)&&p.d)cnt[p.d]=(cnt[p.d]||0)+1;
+  const mk=(v,t)=>{const b=document.createElement('button');b.className='chip';b.textContent=t;b.setAttribute('aria-pressed',distSel===v);
+    b.onclick=()=>{distSel=v;box.hidden=true;sortLabels();renderList();$('listItems').scrollTop=0};box.append(b)};
+  mk('','全部區域');for(const d of Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]))mk(d,d+' '+cnt[d]);box.hidden=false}
+$('sorts').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const s=b.dataset.s;
+  if(s==='g'&&sortBy==='g')gAsc=!gAsc;
+  if(s==='n'&&sortBy==='n')nDesc=!nDesc;
+  if(s==='d'){if(!$('dists').hidden)$('dists').hidden=true;else showDists()}
+  else sortBy=s;
+  sortLabels();renderList();$('listItems').scrollTop=0});
+sortLabels();
+function fillSheet(p){
+  const m=mark(p);
+  $('sKind').textContent=(p.c?'咖啡館':'茶館')+(p.x?' · Google 地圖顯示暫停營業':'');$('sKind').style.color=p.c?'#8a6a00':'#17785f';
+  $('sName').textContent=p.n;
+  const sa=$('sAddr');sa.textContent='';
+  if(p.a){const t=document.createElement('span');t.className='t';t.textContent='臺南市'+p.a;sa.append(t);
+    if(p.ap){const s=document.createElement('small');s.textContent='依座標推估';sa.append(s)}
+    const cb=document.createElement('button');cb.className='copy';cb.textContent='複製';
+    cb.onclick=()=>{const done=()=>{cb.textContent='已複製'};try{navigator.clipboard.writeText('臺南市'+p.a).then(done,()=>selText(t))}catch(e){selText(t)}};sa.append(cb)}
+  else sa.textContent=INFO?'Google 地圖上對不到這家的地址，請點下方連結查看':'地址載入中…';
+  $('sIntro').textContent=p.i||'';$('sIntro').hidden=!p.i;
+  const sy=$('sYT');sy.textContent='';
+  if(p.y&&p.y.length){const h=document.createElement('h3');h.textContent='YouTube 上的介紹（'+p.y.length+'）';sy.append(h);
+    for(const[id,t]of p.y){const a=document.createElement('a');a.href='https://www.youtube.com/watch?v='+encodeURIComponent(id);a.target='_blank';a.rel='noopener';a.textContent=t;sy.append(a)}}
+  sy.hidden=!(p.y&&p.y.length);
+  const sf=$('sFacts');sf.innerHTML='';
+  for(const[k,v]of p.f||[]){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;
+    if(k==='網站'){const a=document.createElement('a');a.href=v;a.target='_blank';a.rel='noopener';a.textContent=v.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');dd.append(a)}else dd.textContent=v;sf.append(dt,dd)}
+  sf.hidden=!(p.f&&p.f.length);
+  $('sMap').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.n+' '+(p.a?'臺南市'+p.a.replace(/(附近|一帶)$/,''):p.lat.toFixed(5)+','+p.lon.toFixed(5)));
+  const sg=$('sG');sg.innerHTML='';
+  if(p.g){const t=document.createElement('span');t.textContent='Google 地圖';const b=document.createElement('b');b.textContent=p.g.toFixed(1);const s=document.createElement('span');s.className='gst';s.textContent='★★★★★';s.style.setProperty('--v',(p.g/5*100)+'%');s.setAttribute('aria-hidden','true');sg.append(t,b,s)}
+  else sg.textContent='Google 地圖還沒有評分';
+  const st=$('sStars');st.innerHTML='';
+  for(let i=1;i<=5;i++){const b=document.createElement('button');b.textContent='★';b.className=i<=m.r?'on':'';b.setAttribute('aria-label',i+' 顆星');
+    b.onclick=()=>{const v=mark(p);setMark(p,{s:v.s,r:v.r===i?0:i});refresh()};st.appendChild(b)}
+  const l=document.createElement('span');l.className='lab';l.textContent=SL[m.r];st.appendChild(l);
+  $('bGo').setAttribute('aria-pressed',m.s==='go');$('bNo').setAttribute('aria-pressed',m.s==='no');
+}
+function open(p){
+  sel=p;fillSheet(p);$('sheet').classList.add('open');req();
+}
+function close(){sel=null;$('sheet').classList.remove('open');req()}
+$('close').onclick=close;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(sel)close();else $('list').hidden=true}});
+$('bGo').onclick=()=>{if(!sel)return;const v=mark(sel);setMark(sel,{s:v.s==='go'?'':'go',r:v.r});refresh()};
+$('bNo').onclick=()=>{if(!sel)return;const v=mark(sel);setMark(sel,{s:v.s==='no'?'':'no',r:v.r});refresh()};
+$('bReset').onclick=()=>{if(!sel)return;setMark(sel,{s:'',r:0});refresh()};
+
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;filter=b.dataset.f;
+  for(const c of document.querySelectorAll('.chip'))c.setAttribute('aria-pressed',c===b);refresh()});
+
+$('q').addEventListener('input',()=>{renderList();$('listItems').scrollTop=0});
+}
+</script>
+
+<script>if('serviceWorker' in navigator&&location.protocol!=='capacitor:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body></html>
