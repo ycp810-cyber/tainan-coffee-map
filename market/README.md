@@ -8,4 +8,5 @@
 - `tools/classify.py`：把店家分成四頁和各分類，輸出 `m/<頁>.json`
 - `tools/xform.py`：把美食地圖的 index.html 改成買菜地圖
 
-還缺：店家資料（OpenStreetMap 下載在這個環境被擋住）。
+店家資料：OpenStreetMap（maps.mail.ru Overpass 鏡像，2026/12 擷取），由 tools/merge.py 合併、tools/classify.py 分類。
+已發佈為 Claude artifact「台南買菜地圖」。

@@ -1,0 +1,686 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>台南買菜地圖</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* 台南買菜地圖：超市、傳統市場、量販賣場、調味料食材行四張地圖合成一個 app，沿用台南美食地圖的 3D 城市引擎。每個分頁有自己的配色（晨市青綠、古都紅磚、賣場白藍、香料琥珀）
+   Layout: 地圖滿版，左上分頁＋計數板，右側（手機在下方）店家卡片，清單面板蓋在計數板位置 */
+:root{color-scheme:light;--sky:#d4e9f7;--ink:#1d2533;--mist:#586276;--line:rgba(29,44,78,.14);--panel:rgba(255,255,255,.9);--soft:rgba(29,44,78,.05);--cool:#1b67a8;--card:#fff;--ink2:#2c3546;--red:#cf3f3f}
+*{box-sizing:border-box;min-width:0}
+.tabrow{display:flex;gap:6px;align-items:stretch;margin:0 0 10px}
+#hudTog{flex:none;font:inherit;font-size:13px;font-weight:700;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:0 10px;cursor:pointer;white-space:nowrap}
+#hudTog:hover{background:var(--card)}
+#hud.min{padding:8px}
+#hud.min .tabrow{margin:0}
+#hud.min #hudBody{display:none}
+#tabs{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;margin:0;border-radius:14px;background:var(--soft);border:1px solid var(--line)}
+#tabs button{font:inherit;font-size:15px;font-weight:700;color:var(--mist);background:none;border:0;border-radius:10px;min-height:38px;cursor:pointer;letter-spacing:.06em}
+#tabs button:hover{color:var(--ink)}
+#tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 5px rgba(0,0,0,.16)}
+body[data-theme=night] .lm{color:#d9def5;border-color:rgba(170,185,240,.22);background:rgba(10,14,32,.78);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+body[data-theme=night] .lm.road,body[data-theme=night] .lm.river{background:none;border:0;box-shadow:none;text-shadow:0 0 2px #070b1a,0 0 3px #070b1a,0 0 5px #070b1a}
+body[data-theme=night] .lm.road{color:#e2b877}
+body[data-theme=night] .lm.river{color:#6fb6ff}
+body[data-theme=night] .lm.temple{color:#ff9a8a;border-color:rgba(255,120,100,.35);background:rgba(40,12,16,.82)}
+body[data-theme=night] .lm.market{color:#ffc27a;border-color:rgba(255,170,80,.45);background:rgba(40,24,8,.85)}
+body[data-theme=night] .lm.park{color:#9fdc9f;border-color:rgba(120,200,120,.3);background:rgba(10,30,16,.8)}
+body[data-theme=night] .chip[aria-pressed=true],body[data-theme=night] .dsel.on{color:#0b1024}
+body[data-theme=night] .stars button{color:#3a4266}
+body[data-theme=night] #credit{text-shadow:0 0 3px #070b1a,0 0 3px #070b1a}
+body[data-theme=night] #tip .tp,body[data-theme=night] #sPh,body[data-theme=night] .li-ph,body[data-theme=night] #tip .tn{background-color:#1b2242}
+body[data-theme=night] .glass,body[data-theme=night] #submenu{box-shadow:0 14px 40px rgba(0,0,0,.55)}
+body[data-theme=night] .yt{background:#2a1020}
+body[data-theme=night] .selring{box-shadow:0 0 0 3px rgba(7,11,26,.85),0 0 14px rgba(143,180,255,.7)}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.5 "Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden}
+#map{position:fixed;inset:0;overflow:hidden;background:var(--sky)}
+.lm{position:absolute;left:0;top:0;font-size:12px;font-weight:700;color:#24324d;letter-spacing:.04em;white-space:nowrap;padding:2px 9px;border:1px solid rgba(36,50,77,.25);border-radius:999px;background:rgba(255,255,255,.88);box-shadow:0 2px 6px rgba(30,50,90,.18);pointer-events:none;will-change:transform}
+.lm.road,.lm.river{background:none;border:0;box-shadow:none;padding:0 2px;font-size:11px;letter-spacing:.08em;transform-origin:50% 50%;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff}
+.lm.road{color:#4d4637}
+.lm.river{color:#1f66a6;letter-spacing:.3em}
+.lm.temple{color:#8a1f1f;border-color:rgba(138,31,31,.35);background:rgba(255,243,238,.93)}
+.lm.market{color:#a14a00;border-color:rgba(214,110,0,.45);background:rgba(255,244,224,.95);font-weight:800}
+.lm.market::before{content:'● ';font-size:9px;color:#e07800}
+.lm.park{color:#2c6a2c;border-color:rgba(44,106,44,.35);background:rgba(241,250,236,.92)}
+.lm.big{font-size:13px}
+.selring{position:absolute;left:0;top:0;border:3px solid var(--cool);border-radius:50%;pointer-events:none;box-shadow:0 0 0 3px rgba(255,255,255,.85)}
+#mode{position:fixed;right:14px;bottom:34px;z-index:3;font:inherit;font-size:14px;font-weight:700;color:var(--ink);min-height:44px;padding:0 16px;border-radius:999px;cursor:pointer}
+#mode[aria-pressed=true]{color:var(--cool)}
+@media(min-width:760px){#mode{right:auto;left:368px;top:14px;bottom:auto}}
+.geoNote{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:7;background:rgba(29,37,51,.92);color:#fff;font-size:13px;padding:8px 14px;border-radius:12px;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.hereDot{position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:#0a7cff;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.3);pointer-events:none;z-index:2}
+.hereDot::after{content:'';position:absolute;inset:-9px;border-radius:50%;background:rgba(10,124,255,.25);animation:hp 2s ease-out infinite}
+@keyframes hp{from{transform:scale(.5);opacity:1}to{transform:scale(1.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.hereDot::after{animation:none}}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);box-shadow:0 14px 36px rgba(30,50,90,.22)}
+#hud{position:fixed;top:14px;left:14px;padding:14px 16px;width:min(340px,calc(100vw - 28px));z-index:3}
+#hud h1{margin:0 0 2px;font-size:20px;font-weight:900;line-height:1.2}
+#sync{margin:-6px 0 12px;font-size:13px;color:var(--mist)}
+#sync::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#9aa3b5;vertical-align:1px}
+#sync[data-st=ok]::before{background:#2fa65a}
+#sync[data-st=err]::before{background:var(--red)}
+#hud .sub{margin:0 0 12px;color:var(--mist);font-size:13px}
+.legend{display:inline-block;width:.9em;height:.9em;vertical-align:-1px;clip-path:polygon(50% 0,63% 28%,93% 25%,75% 50%,93% 75%,63% 72%,50% 100%,37% 72%,7% 75%,25% 50%,7% 25%,37% 28%)}
+.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.counts div{padding:3px 8px;border-radius:999px;background:var(--soft);border:1px solid var(--line);display:flex;align-items:baseline;justify-content:center;gap:5px;white-space:nowrap}
+.counts b{font-size:15px;font-weight:900;line-height:1.3;font-variant-numeric:tabular-nums}
+.counts span{font-size:12px;color:var(--mist)}
+.c-go b{color:#0a7cff}
+.c-no b{color:#7a808c}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip.tchip::after{content:' ▾';font-size:10px}
+#submenu{position:fixed;z-index:8;min-width:190px;max-height:min(70vh,460px);overflow:auto;padding:6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 30px rgba(60,30,10,.25);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#submenu button{display:flex;justify-content:space-between;gap:14px;width:100%;text-align:left;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-radius:9px;padding:8px 10px;cursor:pointer}
+#submenu button:hover,#submenu button:focus-visible{background:var(--soft)}
+#submenu button[aria-checked=true]{font-weight:700;background:var(--soft)}
+#submenu button small{color:var(--mist);font-variant-numeric:tabular-nums}
+#submenu .all{border-bottom:1px solid var(--line);border-radius:9px 9px 0 0;margin-bottom:4px}
+.chip{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:34px;cursor:pointer}
+.ytchip{color:#b3261e;border-color:rgba(204,0,0,.35)}
+.ytchip[aria-pressed=true]{background:#cc0000!important;border-color:#cc0000!important;color:#fff!important}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+#q{width:100%;margin:8px 0 4px;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px}
+#jump{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 10px;min-height:34px;cursor:pointer}
+#q::placeholder{color:#8a93a6}
+#results{list-style:none;margin:6px 0 0;padding:0;max-height:180px;overflow:auto}
+#results li button{width:100%;text-align:left;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-bottom:1px solid var(--line);padding:9px 4px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+#results li button:hover{background:var(--soft)}
+#results small{color:var(--mist);white-space:nowrap}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 2px}
+.hd h1{margin:0!important;white-space:nowrap}
+#listBtn{font:inherit;font-size:12px;font-weight:700;color:var(--cool);background:var(--card);border:1px solid rgba(27,103,168,.35);border-radius:12px;min-height:30px;padding:3px 10px;cursor:pointer;line-height:1.3;text-align:center;white-space:nowrap}
+#listBtn:hover{background:#eef5fb}
+#sheet{position:fixed;left:14px;bottom:14px;width:min(360px,calc(100vw - 28px));max-height:calc(100% - 28px);overflow:auto;padding:16px;z-index:4;transform:translateY(calc(100% + 30px));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+#sheet.open{transform:none}
+#sheet .kind{font-size:13px;font-weight:700}
+#sheet h2{margin:2px 34px 6px 0;font-size:22px;line-height:1.2;font-weight:900;overflow-wrap:anywhere}
+.addr{margin:0 0 4px;font-size:14px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.addr .t{overflow-wrap:anywhere}
+.addr small,.approx{font-size:12px;color:var(--mist)}
+.copy{font:inherit;font-size:12px;color:var(--cool);background:none;border:1px solid rgba(27,103,168,.35);border-radius:999px;padding:1px 8px;cursor:pointer}
+.intro{margin:8px 0 10px;font-size:14px;line-height:1.65;color:var(--ink2)}
+.yt{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--card)4f2;border:1px solid rgba(204,0,0,.18)}
+.yt h3{margin:0 0 6px;font-size:13px;font-weight:700;color:#b3261e;letter-spacing:.04em}
+.yt a{display:block;font-size:13px;line-height:1.45;color:var(--ink);text-decoration:none;padding:4px 0;border-top:1px solid rgba(204,0,0,.1)}
+.yt a:first-of-type{border-top:0}
+.yt a::before{content:'▶ ';color:#cc0000;font-size:11px}
+.yt a:hover{text-decoration:underline}
+.li-y{color:#cc0000}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0 0 10px;font-size:13px}
+.facts dt{color:var(--mist)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.facts a,.gmap{color:var(--cool)}
+.gmap{display:inline-block;margin:0 0 12px;font-size:13px;font-weight:700}
+#close,#listClose{position:absolute;top:10px;right:10px;z-index:1;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;cursor:pointer}
+.stars{display:flex;gap:4px;margin-bottom:12px}
+.stars button{width:44px;height:44px;border:0;background:none;font-size:30px;line-height:1;color:#c8cdd8;cursor:pointer;padding:0}
+.stars button.on{color:#ffd600;-webkit-text-stroke:1.5px #121729;paint-order:stroke fill}
+.stars .lab{align-self:center;margin-left:6px;font-size:13px;color:var(--mist)}
+.gline{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line);font-size:13px;color:var(--mist)}
+.gline b{color:var(--ink);font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+.gst{font-size:16px;letter-spacing:1px;background:linear-gradient(90deg,#ffd600 var(--v),#e3e6ec var(--v));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.8px #121729}
+.mylab{font-size:12px;color:var(--mist);letter-spacing:.06em;margin-bottom:2px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btns button{font:inherit;font-weight:700;min-height:48px;border-radius:14px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.btns .go[aria-pressed=true]{background:#0a7cff;color:#fff;border-color:#0066dd}
+.btns .no[aria-pressed=true]{background:#7a808c;color:#fff;border-color:#636975}
+.reset{margin-top:8px;font:inherit;font-size:13px;color:var(--mist);background:none;border:0;cursor:pointer;padding:6px 0;text-decoration:underline}
+#list{position:fixed;left:14px;top:14px;bottom:14px;width:min(380px,calc(100vw - 28px));z-index:5;display:flex;flex-direction:column;padding:14px 0 0}
+#list header{padding:0 16px 10px 16px;border-bottom:1px solid var(--line)}
+#list .lh{margin-right:44px}
+.qrow{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.qrow #q{flex:0 0 calc(50% - 3px);width:auto;margin:0;min-height:32px;padding:5px 10px;font-size:14px}
+#list .qrow #sorts{display:contents}
+#list h2{margin:0;font-size:18px;font-weight:900}
+#listN{font-size:13px;color:var(--mist)}
+#list .tools{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#listItems{list-style:none;margin:0;padding:0 8px;overflow:auto;flex:1}
+#listItems li{border-bottom:1px solid var(--line)}
+#listItems button{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;padding:10px 8px;cursor:pointer;border-radius:10px}
+#listItems button:hover{background:var(--soft)}
+.li-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.li-h b{font-size:15px;overflow-wrap:anywhere}
+.li-h small{white-space:nowrap;font-size:12px;color:var(--mist);font-variant-numeric:tabular-nums}
+.li-a{font-size:13px;color:var(--mist);margin-top:1px}
+.li-i{font-size:13px;line-height:1.55;margin-top:3px;color:var(--ink2)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 1.5px #121729}
+.lst{color:#ffd600;-webkit-text-stroke:.7px #121729;paint-order:stroke fill;letter-spacing:1px}
+.lgd{align-self:center;font-size:12px;color:var(--mist);white-space:nowrap;margin-left:4px}
+.lh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dsel{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 10px;min-height:34px;cursor:pointer;max-width:100%}
+.dsel.on{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
+@media(max-width:600px){.dsel{font-size:12px;padding:3px 8px;min-height:28px}}
+.lgw{display:inline-block;filter:drop-shadow(1.2px 0 0 #121729) drop-shadow(-1.2px 0 0 #121729) drop-shadow(0 1.2px 0 #121729) drop-shadow(0 -1.2px 0 #121729)}
+#list .fine{margin:0;padding:8px 16px 12px;font-size:12px;color:var(--mist);border-top:1px solid var(--line)}
+#tip{position:fixed;left:0;top:0;z-index:5;pointer-events:none;width:264px;border-radius:14px;overflow:hidden;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 28px rgba(30,50,90,.28);display:none}
+#tip .tp{display:block;width:100%;height:165px;background-repeat:no-repeat;background:#e8edf3}
+#tip .tn{width:100%;height:56px;display:flex;align-items:center;justify-content:center;background:#eef2f7;color:var(--mist);font-size:12px}
+#tip .tb{padding:9px 12px 11px;display:grid;gap:3px}
+#tip .tt{font-size:15px;font-weight:900;line-height:1.3;overflow-wrap:anywhere}
+#tip .tr{display:flex;align-items:center;gap:6px;font-size:13px;font-variant-numeric:tabular-nums}
+#tip .tr b{font-size:14px}
+#tip .tr .gst{font-size:13px}
+#tip .tm{font-size:12px;color:var(--mist);overflow-wrap:anywhere}
+#tip .tk{font-size:12px;font-weight:700}
+#tip .ts{font-size:12px;font-weight:700;color:#0a7cff}
+#sPh{display:block;width:calc(100% + 32px);margin:-16px -16px 12px;aspect-ratio:1.6;background-repeat:no-repeat;border-radius:18px 18px 0 0;background:#e8edf3}
+.li-ph{float:right;width:80px;height:50px;background-repeat:no-repeat;border-radius:8px;margin:2px 0 4px 10px;background:#e8edf3}
+#listItems li::after{content:'';display:block;clear:both}
+#credit{position:fixed;right:10px;bottom:8px;left:10px;font-size:11px;color:var(--mist);z-index:2;text-align:right;text-shadow:0 0 3px #fff,0 0 3px #fff}
+#credit a{color:var(--cool)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--cool);outline-offset:2px}
+@media(min-width:760px){#sheet{left:auto;right:14px;top:14px;bottom:auto;transform:translateX(calc(100% + 30px))}#sheet.open{transform:none}}
+@media(max-width:600px){#sorts .chip{font-size:12px;padding:3px 8px;min-height:28px;white-space:nowrap}.chips{gap:4px;margin-top:8px}.chip{font-size:12px;padding:3px 8px;min-height:28px}.lgd{font-size:11px;margin-left:2px}.lgd .legend{width:.8em;height:.8em}#hud{padding:12px}#hud .sub{display:none}#sync{margin:0 0 8px}.counts b{font-size:14px}#results{max-height:120px}#list{left:8px;right:8px;top:8px;bottom:8px;width:auto}#credit{display:none}}
+@media(prefers-reduced-motion:reduce){#sheet{transition:none}}
+</style>
+<div id="map" aria-label="台南 3D 城市地圖"></div>
+<button id="mode" class="glass" aria-pressed="false">切換平面</button>
+
+<section id="hud" class="glass">
+  <div class="tabrow"><nav id="tabs" role="tablist" aria-label="切換地圖"><button role="tab" data-m="super" aria-selected="true">超市</button><button role="tab" data-m="market" aria-selected="false">市場</button><button role="tab" data-m="mart" aria-selected="false">賣場</button><button role="tab" data-m="spice" aria-selected="false">調味</button></nav><button id="hudTog" aria-expanded="true" aria-controls="hudBody">收合 ▴</button></div>
+  <div id="hudBody">
+  <div class="hd"><h1 id="appTitle">台南超市地圖</h1><button id="listBtn">列出全部店家的<br>地址與簡介</button></div>
+  <p id="sync" data-st="busy">連線雲端中…</p>
+  <div class="counts">
+    <div class="c-go"><b id="nGo">0</b><span>會去</span></div>
+    <div class="c-no"><b id="nNo">0</b><span>不會去</span></div>
+    <div><b id="nRate">0</b><span>已評星</span></div>
+  </div>
+  <div class="chips" id="chips">
+    <button class="chip" data-f="all" aria-pressed="true">全部</button>
+    <span id="tchips" style="display:contents"></span>
+    <button class="chip" data-f="go">會去</button>
+    <button class="chip" data-f="no">不會去</button>
+    <select id="jump" aria-label="前往地區"><option value="">前往地區…</option><option value="120.212,23.002,12.2">台南市區</option><option value="120.3105,23.0385,14">新化</option><option value="120.2950,23.0790,14">新市</option><option value="120.2970,23.1320,14">善化</option><option value="120.1770,23.1650,14">佳里</option><option value="120.3480,23.2320,14.2">六甲</option><option value="120.3110,23.2780,14.2">柳營</option><option value="120.3150,23.3100,14">新營</option><option value="120.25,23.14,10.2">全部範圍</option></select>
+    <span class="lgd" id="lgd"></span>
+    
+  </div>
+  </div>
+</section>
+
+<section id="sheet" class="glass" aria-live="polite">
+  <button id="close" aria-label="關閉">×</button>
+  <div id="sPh" hidden></div>
+  <div class="kind" id="sKind"></div>
+  <h2 id="sName">店名</h2>
+  <p class="addr" id="sAddr"></p>
+  <p class="intro" id="sIntro"></p>
+  <div class="yt" id="sYT" hidden></div>
+  <dl class="facts" id="sFacts"></dl>
+  <a class="gmap" id="sMap" target="_blank" rel="noopener">在 Google 地圖看照片、評論與營業時間 ↗</a>
+  <div class="gline" id="sG"></div>
+  <div class="mylab">我的評分</div>
+  <div class="stars" id="sStars"></div>
+  <div class="btns">
+    <button class="go" id="bGo" aria-pressed="false">會去</button>
+    <button class="no" id="bNo" aria-pressed="false">不會去</button>
+  </div>
+  <button class="reset" id="bReset">清除這家的標記</button>
+</section>
+
+<section id="list" class="glass" hidden aria-label="店家清單">
+  <button id="listClose" aria-label="關閉清單">×</button>
+  <header>
+    <div class="lh"><h2>店家清單</h2><div id="listN"></div></div>
+    <div class="qrow"><input id="q" type="search" placeholder="搜尋店名、路名、品項" autocomplete="off">
+    <div class="tools" id="sorts">
+      <button class="chip" data-s="g" aria-pressed="true">依分類</button>
+      <select id="distSel" class="dsel" aria-label="依行政區篩選"><option value="">全部區域</option></select>
+      <button class="chip" data-s="n" aria-pressed="false">依店名</button>
+    </div></div>
+  </header>
+  <ol id="listItems"></ol>
+</section>
+
+<div id="tip"></div>
+<div id="credit">地圖 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者 · 店家位置取自 OpenStreetMap（2026/12 擷取），營業資訊請以店家公告為準 · <span id="creditMode"></span> · 右鍵拖曳或兩指旋轉、傾斜 · 星等由你自己評</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+let P=[],MK='',MODE=null,THEME=null,PHB='';
+const SUBS={},OTHER={};
+const SUBSM={"super": [{"p": [["全聯"]], "c": [["在地生鮮超市"], ["美廉社"], ["社區小超市・雜貨百貨"], ["農會超市"], ["家樂福超市"]], "o": [["有機・天然食品"], ["聖德科斯"], ["里仁"], ["主婦聯盟"], ["無毒的家"]]}, {"p": "", "c": "", "o": ""}], "market": [{"m": [["傳統市場"], ["公有零售市場"]], "h": [["黃昏市場"]], "w": [["批發市場"]], "f": [["蔬果行"], ["鮮乳・蛋品"], ["海鮮水產"], ["肉舖"]]}, {"m": "", "h": "", "w": "", "f": ""}], "mart": [{"a": [["Costco 好市多"]], "e": [["家樂福量販"]], "l": [["小北百貨"], ["新光三越"], ["愛買"], ["南紡購物中心"], ["遠東百貨"]]}, {"a": "", "e": "", "l": ""}], "spice": [{"s": [["食品行・商號"], ["雜貨店・柑仔店"], ["米糧・雜糧行"], ["調味料・醬料"], ["烏魚子・海味"]], "m": [["市場南北貨・乾貨攤"]], "i": [["量販進口調味區"], ["百貨超市"], ["進口・異國食材"]], "n": [["天然・有機調味"]], "b": [["烘焙材料"]]}, {"s": "", "m": "", "i": "", "n": "", "b": ""}]};
+let sub='';
+let refreshAll=()=>{},INFO=false;
+let KEY='',M={},VALID=new Set();
+const prune=o=>{let n=0;for(const k of Object.keys(o))if(!VALID.has(k)){delete o[k];n++}return n};
+const saveLocal=()=>{if(KEY)try{localStorage.setItem(KEY,JSON.stringify(M))}catch(e){}};
+const loadLocal=()=>{try{M=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){M={}}if(prune(M))saveLocal()};
+const mark=p=>M[p.k]||{s:'',r:0};
+let db=null,user=null,uid=null,ref=null,unsub=null,writing=false,dirty=false,timer=0,pending=false;
+const sync=$s=>{const el=document.getElementById('sync');if(el){el.textContent=$s[0];el.dataset.st=$s[1];el.hidden=$s[1]==='ok'}};
+const toList=()=>Object.entries(M).map(([k,v])=>[k,v.s||'',v.r||0]);
+const fromList=l=>{const o={};if(Array.isArray(l))for(const x of l){if(Array.isArray(x)&&typeof x[0]==='string'){const s=x[1]==='go'||x[1]==='no'?x[1]:'',r=Math.max(0,Math.min(5,x[2]|0));if(s||r)o[x[0]]={s,r}}}return o};
+async function push(){
+  if(!ref){pending=false;return}
+  if(writing){dirty=true;return}
+  writing=true;dirty=false;const r=ref;sync(['同步中…','busy']);
+  try{await r.set({list:toList(),t:Date.now()});sync(['已存到雲端，手機電腦都看得到','ok'])}
+  catch(e){sync(['雲端儲存失敗，先存在這台裝置','err'])}
+  writing=false;if(dirty)push();else pending=false;
+}
+const save=()=>{saveLocal();pending=true;clearTimeout(timer);timer=setTimeout(push,600)};
+const setMark=(p,v)=>{if(!v.s&&!v.r)delete M[p.k];else M[p.k]=v;save()};
+const dataOf=s=>s&&typeof s.data==='function'?s.data():s;
+async function connectCloud(){
+  if(!db||!uid||!MK||!P.length)return;
+  if(unsub){try{unsub()}catch(e){}unsub=null}
+  const mk=MK;ref=null;sync(['連線雲端中…','busy']);
+  try{
+    const r=db.collection('data/users/'+uid).doc('marks_'+mk);
+    let to=setTimeout(()=>sync(['雲端回應太慢，先存在這台裝置','err']),10000);
+    const d=dataOf(await r.get());clearTimeout(to);if(mk!==MK)return;
+    ref=r;const cloud=fromList(d&&d.list);const stale=prune(cloud)>0;
+    const localOnly=stale||Object.keys(M).some(k=>!cloud[k]);
+    M=Object.assign({},M,cloud);saveLocal();refreshAll();
+    if(localOnly)push();else sync(['已存到雲端，手機電腦都看得到','ok']);
+    if(typeof r.onSnapshot==='function'){const u=r.onSnapshot(s=>{if(mk!==MK||writing||pending)return;const d=dataOf(s);if(!d||!d.list)return;M=fromList(d.list);prune(M);saveLocal();refreshAll()});if(typeof u==='function')unsub=u}
+  }catch(e){if(mk===MK){ref=null;sync(['雲端連不上，先存在這台裝置','err'])}}
+}
+(async()=>{
+  try{if(window.claude&&claude.use){[db,user]=await Promise.all([claude.use('db'),claude.use('user')])}}catch(e){}
+  if(!db||!user){sync(['只存在這台裝置（登入 Claude 才能雲端同步）','err']);return}
+  try{uid=await user.id()}catch(e){}
+  if(!uid){sync(['只存在這台裝置（登入 Claude 才能雲端同步）','err']);return}
+  connectCloud();
+})();
+
+let filter='all',sel=null,tipP=null;
+let TC={},TN={},COL={no:[150,155,165]};const GOLD=[10,124,255];
+const setPh=(el,k)=>{const c=k%10,r=((k%100)/10)|0;el.style.backgroundImage=`url(${PHB}${(k/100)|0}.jpg)`;el.style.backgroundSize='1000% 1000%';el.style.backgroundPosition=`${c/9*100}% ${r/9*100}%`;return el};
+const phDiv=(cls,k)=>{const d=document.createElement('div');d.className=cls;return setPh(d,k)};
+function showTip(p,x,y){
+  if(tipP!==p){tipP=p;tip.textContent='';
+    if(p.ph!=null)tip.append(phDiv('tp',p.ph));
+    const b=document.createElement('div');b.className='tb';
+    const k=document.createElement('div');k.className='tk';k.style.color=TC[p.t]||TC.c;k.textContent=(TN[p.t]||'')+(p.d?' · '+p.d:'')+(p.x?' · 暫停營業':'');
+    const t=document.createElement('div');t.className='tt';t.textContent=p.n;b.append(k,t);
+    const r=document.createElement('div');r.className='tr';
+    if(p.g){const g=document.createElement('b');g.textContent=p.g.toFixed(1);const s=document.createElement('span');s.className='gst';s.textContent='★★★★★';s.style.setProperty('--v',(p.g/5*100)+'%');const c=document.createElement('span');c.className='tm';c.textContent=p.rv?'('+p.rv.toLocaleString()+')':'';r.append(g,s,c)}
+    else if(p.sub){const c=document.createElement('span');c.className='tm';c.textContent=p.sub;r.append(c)}
+    b.append(r);
+    const bits=[];if(p.hr)bits.push('營業 '+p.hr);
+    if(bits.length){const m=document.createElement('div');m.className='tm';m.textContent=bits.join(' · ');b.append(m)}
+    if(p.a){const a=document.createElement('div');a.className='tm';a.textContent=p.a;b.append(a)}
+    const mk=mark(p);if(mk.s||mk.r){const s=document.createElement('div');s.className='ts';s.textContent=(mk.s==='go'?'會去':mk.s==='no'?'不會去':'')+(mk.r?(mk.s?' · ':'')+'我的評分 '+'★'.repeat(mk.r):'');b.append(s)}
+    tip.append(b)}
+  tip.style.display='block';const w=tip.offsetWidth,h=tip.offsetHeight;
+  let lx=x+16,ly=y+14;if(lx+w>innerWidth-8)lx=x-w-16;if(ly+h>innerHeight-8)ly=Math.max(8,y-h-14);if(lx<8)lx=8;
+  tip.style.transform=`translate(${lx}px,${ly}px)`}
+const $=id=>document.getElementById(id);
+const tip=$('tip');
+const LM=[["新營",120.3150,23.3100,0,0],["柳營",120.3110,23.2780,0,0],["六甲",120.3480,23.2320,0,0],["佳里",120.1770,23.1650,0,0],["善化",120.2970,23.1320,0,0],["新市",120.2950,23.0790,0,0],["新化",120.3105,23.0385,0,0],["台南機場",120.21566,22.94785,0,0],["奇美醫院",120.2219,23.02061,0,0],["赤崁樓",120.2026,22.9975,0,0],["孔廟",120.2036,22.9905,0,0],["安平老街",120.1615,23.001,0,0],["安平古堡",120.1606,23.0015,1,0],["臺南車站",120.2128,22.9971,0,0],["南紡購物中心",120.2337,22.9916,0,0],["永康車站",120.2532,23.0386,0,0],["成功大學",120.2185,22.9988,0,0],["林百貨",120.2026,22.9918,1,0],["神農街",120.1966,22.9975,1,0],["正興街",120.1976,22.9919,1,0],["國華街・永樂市場",120.1985,22.9958,2,0],["藍晒圖文創園區",120.1973,22.9873,1,0],["台南美術館二館",120.2012,22.9905,2,0],["漁光島",120.158,22.981,0,0],["台南文化中心",120.2238,22.9773,1,0],["億載金城",120.1597,22.9877,1,0],["奇美博物館",120.226,22.9346,0,0],["河樂廣場",120.1966,22.9944,2,0],["台南市政府",120.1855,22.9921,1,0],["東門城",120.2147,22.9871,2,0],["大南門",120.2034,22.9858,2,0],["安平樹屋",120.1597,23.0026,2,0],["延平郡王祠",120.20804,22.98795,2,0],["水交社文化園區",120.20208,22.97727,1,0],["中央軸帶公園",120.14434,23.04144,0,1],["文化景觀公園",120.14055,23.03929,0,1],["林默娘公園",120.15978,22.99535,0,1],["橋頭海灘公園",120.14471,22.99199,0,1],["臺灣歷史公園",120.2355,23.05887,0,1],["生態景觀公園",120.15584,23.03459,0,1],["臺南公園",120.2112,23.00222,0,1],["億載公園",120.15894,22.98884,0,1],["巴克禮紀念公園",120.2232,22.97122,0,1],["歷史水景公園",120.15679,23.00023,0,1],["忠孝運動公園",120.24122,23.01331,1,1],["探索教育公園",120.25937,23.0204,1,1],["永康體一運動公園",120.27422,23.0571,1,1],["水萍塭公園",120.19333,22.98647,1,1],["新宅公園",120.21007,23.05534,1,1],["開元公園",120.22279,23.00686,1,1],["永康公園",120.24412,23.00298,1,1],["歸仁運動公園",120.29762,22.96351,1,1],["時代公園",120.23178,22.99086,1,1],["新化體育公園",120.30571,23.03,1,1],["水月公園",120.19056,23.06196,1,1],["平實公園",120.23639,22.9953,1,1],["府平公園",120.17199,22.98766,1,1],["大恩公園",120.20885,22.96669,1,1],["東寧運動公園",120.22505,22.99228,1,1],["明和公園",120.18479,22.97498,1,1],["台江地景公園",120.20101,23.03105,2,1],["永祥公園",120.2201,23.01518,2,1],["水舞曼波小橋公園",120.23435,23.02217,2,1],["運河景觀公園",120.16661,22.9978,2,1],["健康綠洲公園",120.18338,22.98335,2,1],["小東公園",120.22577,23.00132,2,1],["麗池公園",120.22208,22.946,2,1],["仁德運動公園",120.25859,22.96771,2,1],["閱之森公園",120.23714,23.02389,2,1],["新生公園",120.21176,22.97701,2,1],["祥合公園",120.23308,23.00756,2,1],["東興公園",120.225,22.99743,2,1],["三角公園",120.21855,22.98348,2,1],["陽光公園",120.22843,22.96396,2,1],["札哈木原住民公園",120.16465,22.99525,2,1],["後甲公園",120.24309,22.99069,2,1],["南聖公園",120.24615,22.98857,2,1],["慶平公園",120.17993,22.99611,2,1],["運河星鑽公園",120.19059,22.9952,2,1],["世平一號公園",120.1492,22.99739,2,1],["馬雅各長青公園",120.18271,22.9842,2,1],["正生公園",120.18805,22.99079,2,1],["四季公園",120.15807,23.00259,2,1],["南門公園",120.20358,22.98654,2,1],["德光公園",120.21902,22.9804,2,1],["連雅堂紀念公園",120.19913,23.00317,2,1],["大愛公園",120.20753,23.03697,2,1],["喜樹生活公園",120.17896,22.94024,2,1],["安通公園",120.18868,23.02951,2,1],["吉安公園",120.19567,23.03087,2,1],["長榮公園",120.21959,23.00863,2,1],["長興生態公園",120.20759,23.00404,2,1],["文聖公園",120.24264,22.98288,2,1],["花園夜市",120.19957,23.00996,0,5],["大東夜市",120.21888,22.98289,0,5],["小北觀光夜市",120.20521,23.00536,1,5],["武聖夜市",120.1912,23.0047,1,5],["三山國王廟",120.20294,23.00132,2,4],["五妃廟",120.20496,22.98196,1,4],["北極殿",120.20466,22.99428,2,4],["全臺首邑縣城隍廟",120.20339,23.00002,2,4],["安平城隍廟",120.16347,22.99956,2,4],["小南城隍廟",120.21099,22.98555,2,4],["海城隍廟",120.17736,23.01264,2,4],["臺灣府城隍廟",120.20912,22.99215,1,4],["鎮山城隍廟",120.20573,23.00391,2,4],["祀典大天后宮",120.20174,22.99654,1,4],["大觀音亭",120.20611,22.99852,1,4],["台灣首廟天壇",120.2041,22.9937,1,4],["妙壽宮",120.16171,22.99976,2,4],["彌陀寺",120.21449,22.98864,2,4],["德化堂",120.20606,22.98926,2,4],["慈蔭亭",120.20101,22.99495,2,4],["普濟殿",120.19918,22.99881,2,4],["東嶽殿",120.20939,22.99047,2,4],["全台開基永華宮",120.20533,22.98981,2,4],["海安宮",120.19527,22.99724,2,4],["祀典武廟",120.2021,22.99657,1,4],["竹溪寺",120.20848,22.97744,1,4],["總趕宮",120.19988,22.99197,2,4],["臨水夫人媽廟",120.20707,22.98827,2,4],["興濟宮",120.20629,22.99847,2,4],["良皇宮",120.19827,22.99046,2,4],["萬福庵",120.20305,22.99618,2,4],["藥王廟",120.19489,22.9982,2,4],["西羅殿",120.19597,22.99693,2,4],["重慶寺",120.20355,22.99156,2,4],["金華府",120.19675,22.99742,2,4],["開元寺",120.2221,23.01113,1,4],["開基天后宮",120.2027,22.99957,1,4],["開基武廟",120.20101,22.99626,2,4],["開山宮",120.20042,22.99442,2,4],["風神廟",120.19568,22.99715,2,4],["安平開台天后宮",120.16062,23.00058,1,4],["鄭成功祖廟",120.20302,22.9926,2,4],["法華寺",120.20966,22.98374,1,4],["水仙宮",120.1982,22.997,2,4]];
+LM.sort((a,b)=>a[3]-b[3]||a[4]-b[4]);const LMZ=[0,13.4,14.6];
+const LN=[["日新溪",120.17941,22.96281,-0.005644,-0.000197,2,3],["竹溪",120.19927,22.96417,-0.001981,-0.001285,2,3],["竹溪",120.21387,22.98421,-0.000459,-4.5e-05,2,3],["鹽水溪",120.19567,23.02042,-0.007362,-0.002998,0,3],["鹽水溪",120.23082,23.04664,-0.005873,-0.003349,0,3],["鹽水溪",120.16922,23.00575,-0.003084,-0.001259,0,3],["鹽水溪",120.2745,23.05948,-0.00164,8.3e-05,0,3],["柴頭港溪",120.22479,22.99499,0.000696,0.003008,2,3],["柴頭港溪",120.21786,23.01838,-0.001503,0.000525,2,3],["虎頭溪",120.28764,23.05566,-0.001566,0.000849,1,3],["虎頭溪",120.31676,23.03485,-0.001055,0.00095,1,3],["嘉南大圳",120.29899,23.02586,-0.002486,-0.002821,1,3],["嘉南大圳",120.31414,23.04919,-0.001607,-0.002117,1,3],["潭頂溪",120.28636,23.06277,-0.001899,-0.00078,1,3],["許縣溪",120.30744,22.97753,-0.004756,0.003682,1,3],["許縣溪",120.28379,23.0458,-0.00073,0.003041,1,3],["許縣溪",120.29746,23.00246,-0.000528,0.001607,1,3],["許縣溪",120.28153,23.02169,-0.000468,0.000963,1,3],["三爺宮溪",120.24978,22.98847,-0.000874,-0.002418,1,3],["三爺宮溪",120.24101,22.95295,0.000462,-0.00228,1,3],["德慶溪",120.17186,23.00039,-0.005014,0.001745,2,3],["德慶溪",120.20772,22.99509,-0.003906,0.001297,2,3],["臺南運河",120.1835,22.9947,0.01,-0.0005,0,3],["中華路",120.22338,23.02029,0.002067,-0.001319,1,2],["中華路",120.296,23.06139,-0.000792,0.001575,1,2],["中華路",120.23357,23.00919,-0.000736,0.001189,1,2],["大同路",120.21753,22.95647,-0.000445,0.00362,1,2],["大同路",120.21493,22.97167,0.000272,-0.001132,1,2],["中正北路",120.26986,23.05233,0.003043,0.002502,1,2],["中正北路",120.24531,23.04163,0.002253,7.4e-05,1,2],["中正北路",120.29415,22.97964,-0.000562,0.001603,1,2],["中正北路",120.29396,22.99552,8.7e-05,0.0006,1,2],["中山路",120.30643,22.96472,-0.004641,0.001334,1,2],["中山路",120.27376,22.96914,-0.002955,0.000335,1,2],["中山路",120.24647,22.973,0.002583,-0.000764,1,2],["中山路",120.31457,23.04341,-0.00161,-0.00188,1,2],["中山路",120.2917,23.06825,-0.002058,-0.001233,1,2],["中山路",120.29658,23.03606,0.001922,0.000564,1,2],["中山路",120.20797,22.99433,0.001196,0.000813,1,2],["中山路",120.28962,22.96729,-0.001171,0.00013,1,2],["中華東路",120.22869,22.9802,0.0013,0.001482,1,2],["中華東路",120.23453,22.99621,0.00012,0.000991,1,2],["中山高速公路",120.24812,22.99514,9.7e-05,-0.005853,1,2],["中山高速公路",120.24939,23.01242,-0.001357,-0.004546,1,2],["中山高速公路",120.24904,22.95322,-0.000291,-0.003031,1,2],["中山高速公路",120.24854,22.97977,-0.000131,0.002136,1,2],["中山高速公路",120.24976,23.03249,0.000352,0.001985,1,2],["中山高速公路",120.25326,23.05773,-3.5e-05,-0.001843,1,2],["中山高速公路",120.25152,22.93778,-0.000448,0.001023,1,2],["安吉路",120.18996,23.05309,0.001012,0.004934,1,2],["安吉路",120.19139,23.06893,2e-06,-0.001337,1,2],["臺南支線高速公路",120.3108,23.06187,0.003216,0.00151,1,2],["臺南支線高速公路",120.27389,23.06771,0.002066,-0.001768,1,2],["臺南支線高速公路",120.2917,23.05845,0.00127,-0.000189,1,2],["中正南路",120.22287,23.02778,0.001138,0.001044,1,2],["中正南路",120.23406,23.03854,0.000994,0.000848,1,2],["北門路",120.21329,23.00249,0.000245,0.001219,1,2],["福爾摩沙高速公路",120.31986,22.99433,-0.000191,-0.001988,1,2],["福爾摩沙高速公路",120.3199,23.00913,-0.000146,-0.000877,1,2],["東西向快速公路 台南關廟線",120.30865,22.96039,0.00218,0.006427,1,2],["東西向快速公路 台南關廟線",120.29436,22.9375,-0.003114,-0.001104,1,2],["東西向快速公路 台南關廟線",120.23843,22.94077,-0.002195,-0.001817,1,2],["東西向快速公路 台南關廟線",120.25709,22.93836,-0.000927,0.000945,1,2],["金華路",120.19143,22.97992,-0.000113,-0.001491,1,2],["金華路",120.19571,23.00054,-0.000358,-0.000882,1,2],["金華路",120.18976,22.96443,-0.000103,-0.000667,1,2],["海佃路",120.19222,23.02111,0.00038,-0.00191,1,2],["海佃路",120.18853,23.03743,-0.000318,0.000974,1,2],["文賢路",120.19357,23.01587,0.000139,-0.000851,1,2],["中華西路",120.18377,22.96599,-2.4e-05,-0.002443,1,2],["中華西路",120.18642,22.98413,0.000244,0.001945,1,2],["中華西路",120.18676,22.99969,-0.000183,-0.001449,1,2],["成功路",120.19449,23.00276,0.001107,-0.001152,1,2],["中央路",120.21602,23.02292,0.000129,-0.000458,1,2],["安和路",120.21878,23.04973,0.000386,0.001604,1,2],["安和路",120.21318,23.03504,0.000503,0.001172,1,2],["安和路",120.21651,23.06858,-0.000524,0.001049,1,2],["智慧科學大道",120.278,22.94164,-0.001469,0.002923,1,2],["智慧科學大道",120.2885,23.05093,-8.2e-05,0.002778,1,2],["智慧科學大道",120.28356,23.00229,-0.000955,-0.001913,1,2],["智慧科學大道",120.2757,22.98578,-0.000758,-0.001938,1,2],["智慧科學大道",120.27208,22.96682,2.3e-05,0.001926,1,2],["智慧科學大道",120.28914,23.03579,-0.000128,0.001907,1,2],["智慧科學大道",120.28924,23.02101,9.1e-05,0.001208,1,2],["中山北路",120.26387,23.02844,-0.002184,-0.000751,1,2],["中山北路",120.27962,23.0315,-0.001918,-0.000534,1,2],["中正路",120.25855,22.98518,-0.000271,-0.002232,1,2],["中正路",120.25017,22.94412,-0.00057,-0.001587,1,2],["中正路",120.29819,23.0568,0.00074,-0.001478,1,2],["中正路",120.25282,22.95842,-6.1e-05,-0.000789,1,2],["安明路",120.17616,23.02092,-0.003987,0.004295,1,2],["安明路",120.15564,23.04246,0.004153,-0.003019,1,2],["中華北路",120.1856,23.00932,-0.000405,0.001423,1,2],["縱貫公路",120.28026,23.06098,-0.001331,-0.001079,1,2],["中山南路",120.23282,23.01406,-0.001496,-0.000463,1,2],["中山南路",120.24773,23.02132,-0.001242,-0.000423,1,2],["大目降大道",120.304,23.0525,-0.002998,-0.000507,1,2],["大目降大道",120.31995,23.04804,-0.000444,0.001414,1,2],["大目降大道",120.31021,23.02409,-0.001521,-0.000361,1,2],["關新路",120.30862,23.0037,0.000119,0.002283,1,2],["關新路",120.31018,22.98683,0.00068,-0.002119,1,2],["明興路",120.1856,22.9541,-0.00206,-0.006844,1,2],["明興路",120.18116,22.93955,-0.000119,-0.000394,1,2],["關仁路",120.31285,22.9706,0.000599,0.000782,1,2],["開元路",120.22145,23.00803,0.000829,0.000469,1,2],["台江大道",120.15454,23.06253,0.005975,-0.000366,1,2],["台江大道",120.17916,23.06117,-0.005201,0.000308,1,2],["濱南路",120.17571,22.93942,0.000492,-0.003179,1,2],["濱南路",120.18379,22.96036,8e-06,-0.002428,1,2],["忠孝路",120.30666,23.03831,0.001021,0.0002,1,2],["二仁路",120.22096,22.93888,-2e-06,-0.003153,1,2],["臺南都會區北外環道路",120.262,23.06024,-0.005075,-0.00077,1,2],["臺南都會區北外環道路",120.23488,23.0503,-0.001703,-0.00091,1,2],["南雄路",120.31964,22.97459,0.000956,-0.000536,1,2],["北安路",120.20634,23.04491,0.001773,0.00126,2,2],["北安路",120.21387,23.05851,0.000166,0.001858,2,2],["北安路",120.20437,23.03144,0.00023,-0.001669,2,2],["北安路",120.21002,23.01669,0.0011,-0.000731,2,2],["南門路",120.20366,22.98054,-8e-06,-0.001337,2,2],["健康路",120.17543,22.98349,-0.002535,0.00045,2,2],["健康路",120.1573,22.98197,-0.001295,-0.000885,2,2],["健康路",120.20631,22.98128,0.001469,-2e-05,2,2],["健康路",120.30629,23.03241,0.000793,-0.000825,2,2],["健康路",120.19222,22.9815,0.001064,-3.2e-05,2,2],["忠義路",120.20177,22.98384,-4.9e-05,-0.002464,2,2],["忠義路",120.26046,22.97579,0.001536,-0.000441,2,2],["忠義路",120.20602,23.00133,-0.000264,-0.000721,2,2],["永福路",120.20011,22.98324,-2e-06,-0.00125,2,2],["永福路",120.26138,23.01913,-0.000162,0.000538,2,2],["永福路",120.20172,22.99515,-0.000134,-0.000367,2,2],["西門路",120.1978,22.97126,4e-06,0.002386,2,2],["西門路",120.21141,23.01719,-0.001261,-0.001506,2,2],["西門路",120.20505,23.00457,0.001161,0.001558,2,2],["西門路",120.19762,22.9857,-2.3e-05,0.001123,2,2],["民權路",120.17894,22.9991,0.002388,-7.1e-05,2,2],["民權路",120.20269,22.99512,-0.001579,0.000519,2,2],["民權路",120.16654,23.00216,-0.001219,0.000422,2,2],["中華南路",120.20061,22.96493,0.003789,0.002384,2,2],["中華南路",120.18618,22.96169,0.001483,2.8e-05,2,2],["中華南路",120.21254,22.97137,-0.001029,-0.000849,2,2],["永華路",120.25789,23.02028,-0.000974,-0.002084,2,2],["永華路",120.18576,22.98915,0.002061,-0.000259,2,2],["永華路",120.15791,22.99109,-0.001654,-0.000337,2,2],["永華路",120.17173,22.99108,-0.000849,0.000105,2,2],["永華路",120.25958,23.00838,5.2e-05,0.000507,2,2],["公園路",120.26268,23.01385,-0.001144,-0.000172,2,2],["公園路",120.29538,22.96354,-0.001051,-0.000377,2,2],["公園路",120.30737,23.02954,-0.0011,-0.000165,2,2],["公園路",120.21006,23.00685,-0.000263,0.000843,2,2],["公園路",120.21587,23.01885,-9.9e-05,-0.00045,2,2],["公園路",120.20558,22.99483,0.0001,0.000441,2,2],["東豐路",120.22595,23.00218,0.002022,-0.000316,2,2],["崇德路",120.22756,22.95843,4.6e-05,-0.001709,2,2],["崇德路",120.2226,22.97746,0.00109,-0.000765,2,2],["永大路",120.25776,22.99662,-0.000917,-0.002274,2,2],["永大路",120.25988,23.03161,0.000272,-0.001988,2,2],["永大路",120.26327,23.01563,0.000445,-0.00147,2,2],["長榮路",120.22225,22.99933,0.000179,0.001997,2,2],["長榮路",120.21923,22.9877,-0.000283,-0.000807,2,2],["長榮路",120.21886,23.01278,-0.000685,2.9e-05,2,2],["府連路",120.2101,22.98311,0.000764,0.001184,2,2],["裕農路",120.24591,22.99027,-0.001889,-0.000368,2,2],["裕農路",120.23139,22.98783,0.000801,0.000378,2,2],["青年路",120.21713,22.99118,-0.001092,7e-05,2,2],["東門路",120.23244,22.97891,-0.002004,0.001453,2,2],["東門路",120.21969,22.98636,0.000993,-0.00031,2,2],["大灣路",120.26082,23.00056,-0.001505,-0.000291,2,2],["大灣路",120.26961,23.01001,-0.000597,-0.000919,2,2],["文平路",120.17854,22.99172,-0.000262,-0.001736,2,2],["民生路",120.19152,22.99686,0.002604,-0.000834,2,2],["民生路",120.30992,23.03821,0.00071,-0.000911,2,2],["民生路",120.20367,22.99318,-0.000943,0.000256,2,2],["府前路",120.2039,22.98918,-0.001258,0.000265,2,2],["府前路",120.18804,22.99245,0.000987,-0.000185,2,2],["慶平路",120.18326,22.99695,-0.00198,0.000123,2,2],["慶平路",120.17014,22.99756,0.001096,-0.000203,2,2],["華平路",120.17556,23.00464,-5.2e-05,-0.001124,2,2],["華平路",120.17474,22.98881,-0.000159,-0.001113,2,2],["夏林路",120.19525,22.97912,-8.4e-05,0.001479,2,2],["新興路",120.18459,22.97361,0.001046,0.000553,2,2],["新興路",120.19627,22.97892,0.000571,0.000401,2,2],["小東路",120.21963,23.00081,0.00183,-0.000126,2,2],["小東路",120.23732,22.9984,0.001493,2.2e-05,2,2],["復興路",120.24565,22.99855,0.001572,-0.0,2,2],["林森路",120.22433,22.9972,0.000188,0.002313,2,2],["林森路",120.21323,22.98155,-0.002088,-0.000616,2,2],["東平路",120.23046,22.99523,0.001097,-0.000155,2,2],["大學路",120.22348,22.99587,0.000968,-6.9e-05,2,2],["海安路",120.20019,23.01684,0.000113,-0.001708,2,2],["海安路",120.19977,23.00308,-0.000437,-0.001055,2,2],["海安路",120.19497,22.98811,3.8e-05,0.000904,2,2],["建平路",120.18351,22.99389,-0.000261,-0.001052,2,2],["建平路",120.18125,22.9823,-6.1e-05,-0.000431,2,2],["怡平路",120.17784,22.99333,0.001627,-0.000195,2,2],["育平路",120.16757,22.9967,-3.9e-05,0.002098,2,2],["富強路",120.27277,23.01502,-0.000532,-0.000861,2,2],["忠孝北路",120.30125,22.96774,-0.000969,0.001228,2,2],["府東街",120.21395,22.9873,-0.001734,0.000538,2,2],["公學路",120.19277,23.0683,0.000768,1.8e-05,2,2],["西和路",120.18984,23.00118,-0.001248,-0.000791,2,2],["民德路",120.20394,23.0044,-0.000862,0.000922,2,2],["環河街",120.19205,22.99298,0.000221,0.000901,2,2],["友愛街",120.19382,22.99264,0.00133,-0.000262,2,2],["光州路",120.16006,22.99016,-0.00028,0.001533,2,2],["崇明路",120.22371,22.97382,0.000812,-0.000715,2,2],["前鋒路",120.21494,23.00312,-0.000154,-0.000961,2,2],["前鋒路",120.21271,22.98948,5.9e-05,0.000467,2,2],["西勢路",120.27994,23.02071,0.000962,-2e-06,2,2],["保吉路",120.27506,23.00462,0.001559,0.000852,2,2],["崑大路",120.25585,22.99819,-0.002124,0.000297,2,2],["勝利路",120.26895,22.95397,0.00271,-0.000646,2,2],["勝利路",120.21832,22.99775,9.5e-05,0.001342,2,2],["勝利路",120.2549,22.95876,0.001317,-0.000517,2,2],["保大路",120.28277,22.99673,-0.002066,-0.000276,2,2],["民族路",120.27338,23.00121,-0.000958,0.001058,2,2],["大灣東路",120.26284,22.99926,-0.003139,-0.00095,2,2],["安平路",120.17879,22.99835,-0.001947,-0.000129,2,2],["安平路",120.15412,22.998,0.00127,0.000273,2,2],["東寧路",120.21859,22.99226,-0.001167,9.4e-05,2,2],["東寧路",120.23184,22.98884,-0.000734,0.000232,2,2],["大安街",120.26461,23.01182,-0.000278,0.000929,2,2],["大智路",120.29893,23.03389,0.000765,0.000715,2,2]];
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const note=t=>{$('credit').insertAdjacentText('afterbegin',t+' · ')};
+function visible(p){const m=mark(p);
+  if(MODE&&MODE.types[filter])return p.t===filter&&(!sub||p.sub===sub);
+  if(filter==='go')return m.s==='go';if(filter==='no')return m.s==='no';
+  if(filter==='none')return!m.s;if(filter==='yt')return!!(p.y&&p.y.length);return true}
+
+/* ---- 座標：以台南市中心為原點的公尺座標，x 向東、z 向南 ---- */
+const C0=120.205,C1=23.0,KX=111320*Math.cos(23*Math.PI/180),KY=110540;
+const wx=lon=>(lon-C0)*KX,wz=lat=>-(lat-C1)*KY;
+const D2R=Math.PI/180;
+const interp=(z,stops)=>{if(z<=stops[0][0])return stops[0][1];for(let i=1;i<stops.length;i++){const[a,va]=stops[i-1],[b,vb]=stops[i];if(z<=b)return va+(vb-va)*(z-a)/(b-a)}return stops[stops.length-1][1]};
+
+/* 視角狀態：zoom 沿用地圖慣例（12≈全市，17≈街區） */
+const S={x:wx(120.212),z:wz(23.002),zoom:12.2,pitch:0,bearing:0};
+const BX=[wx(120.10),wx(120.40)],BZ=[wz(23.35),wz(22.93)];
+const clampS=()=>{S.zoom=Math.min(17.5,Math.max(9.6,S.zoom));S.pitch=Math.min(60,Math.max(0,S.pitch));
+  S.x=Math.min(BX[1],Math.max(BX[0],S.x));S.z=Math.min(BZ[1],Math.max(BZ[0],S.z))};
+const distOf=z=>11000*2**(12.2-z);
+
+let renderer=null,scene,camera,W=0,H=0,DPR=1,city=null,halo=null,core=null,shown=[],spos=[];
+
+const lmEls=[];const ring=document.createElement('div');ring.className='selring';ring.hidden=true;document.body.appendChild(ring);
+const hereEl=document.createElement('div');hereEl.className='hereDot';hereEl.hidden=true;let HERE=null;
+
+function updateCam(){
+  const d=distOf(S.zoom),p=S.pitch*D2R,b=S.bearing*D2R,ux=Math.sin(b),uz=-Math.cos(b),hz=d*Math.sin(p);
+  camera.position.set(S.x-ux*hz,d*Math.cos(p),S.z-uz*hz);camera.up.set(ux,0,uz);camera.lookAt(S.x,0,S.z);
+  camera.near=Math.max(5,d/60);camera.far=d*12+30000;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  scene.fog.near=d*(1.1+S.pitch/60*0.3);scene.fog.far=d*(S.pitch>5?3.6:12);
+  if(city)city.scale.y=interp(S.zoom,[[11,2.6],[13,1.6],[15,1]]);
+}
+const V3=()=>new THREE.Vector3();
+const tmp=V3();
+function toScreen(x,y,z){tmp.set(x,y,z).project(camera);return[(tmp.x+1)/2*W,(1-tmp.y)/2*H,tmp.z]}
+const ray=new THREE.Raycaster();
+function groundAt(sx,sy){ray.setFromCamera({x:sx/W*2-1,y:-(sy/H*2-1)},camera);const o=ray.ray.origin,d=ray.ray.direction;
+  if(d.y>-1e-3)return null;const t=-o.y/d.y;if(t>distOf(S.zoom)*8)return null;return[o.x+d.x*t,o.z+d.z*t]}
+
+/* ---- 店家光點：自己的著色器，發光暈＋亮核心，永遠畫在建築之上 ---- */
+const VS='attribute vec3 acol;attribute float asz;attribute float aal;uniform float uS;varying vec3 vC;varying float vA;void main(){vC=acol;vA=aal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_PointSize=asz*uS;}';
+const FS_H='varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-0.5)*2.0;if(d>1.0)discard;float a=vA*pow(1.0-d,1.2);gl_FragColor=vec4(vC,a);}';
+const FS_C='varying vec3 vC;varying float vA;float star(vec2 p,float r){const vec4 k=vec4(-0.5,0.8660254038,0.5773502692,1.7320508076);p=abs(p);p-=2.0*min(dot(k.xy,p),0.0)*k.xy;p-=2.0*min(dot(k.yx,p),0.0)*k.yx;p-=vec2(clamp(p.x,r*k.z,r*k.w),r);return length(p)*sign(p.y);}void main(){vec2 p=(gl_PointCoord-0.5)*2.0*vec2(1.0,-1.0);float d=star(p,0.46);if(d>0.04)discard;float a=1.0-smoothstep(0.01,0.04,d);vec3 c=mix(vC,vec3(0.07,0.09,0.17),smoothstep(-0.115,-0.085,d));gl_FragColor=vec4(c,vA*a);}';
+function pointsMat(fs,add){return new THREE.ShaderMaterial({uniforms:{uS:{value:1}},vertexShader:VS,fragmentShader:fs,transparent:true,depthTest:false,depthWrite:false,
+  blending:THREE.NormalBlending})}
+function buildStores(){
+  shown=[];const L=[];
+  for(const p of P){if(!visible(p))continue;const m=mark(p);L.push([p,m,m.s==='go'?2:m.s==='no'?0:1])}
+  L.sort((a,b)=>a[2]-b[2]);
+  const n=L.length,pos=new Float32Array(n*3),col=new Float32Array(n*3),hc=new Float32Array(n*3),sz=new Float32Array(n),ha=new Float32Array(n),ca=new Float32Array(n);
+  L.forEach(([p,m],i)=>{shown.push(p);const k=m.s==='no'?'no':p.t,c=COL[k];
+    pos[i*3]=wx(p.lon);pos[i*3+1]=1;pos[i*3+2]=wz(p.lat);col.set([c[0]/255,c[1]/255,c[2]/255],i*3);const night=THEME&&THEME.night,h=m.s==='go'?GOLD:(night?c:[255,255,255]);hc.set([h[0]/255,h[1]/255,h[2]/255],i*3);
+    sz[i]=1+0.22*m.r+(m.s==='go'?0.5:m.s==='no'?-0.4:0);ha[i]=m.s==='go'?(night?0.9:0.85):m.s==='no'?(night?0.15:0.25):(night?0.6:0.55);ca[i]=m.s==='no'?0.5:0.95});
+  const mk=(old,al,fs,add,cc)=>{if(old){scene.remove(old);old.geometry.dispose()}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('acol',new THREE.BufferAttribute(cc,3));
+    g.setAttribute('asz',new THREE.BufferAttribute(sz,1));g.setAttribute('aal',new THREE.BufferAttribute(al,1));
+    const o=new THREE.Points(g,old?old.material:pointsMat(fs,add));o.frustumCulled=false;o.renderOrder=add?10:11;scene.add(o);return o};
+  halo=mk(halo,ha,FS_H,true,hc);core=mk(core,ca,FS_C,false,col);
+  {const bl=THEME&&THEME.night?THREE.AdditiveBlending:THREE.NormalBlending;if(halo.material.blending!==bl){halo.material.blending=bl;halo.material.needsUpdate=true}}
+  spos=shown.map(p=>[wx(p.lon),wz(p.lat)]);
+}
+
+let raf=0,dirtyStores=true;
+function render(){raf=0;if(!renderer)return;
+  if(dirtyStores){dirtyStores=false;buildStores()}
+  updateCam();
+  halo.material.uniforms.uS.value=2*interp(S.zoom,[[10,4.5],[13,10],[16,26]])*DPR;
+  core.material.uniforms.uS.value=interp(S.zoom,[[10,7.5],[13,11],[16,22]])*DPR;
+  renderer.render(scene,camera);
+  const placed=[];for(const o of lmEls){const[el,x,z,mz]=o;let ok=S.zoom>=mz,sx=0,sy=0,ang=0,bw=o.w,bh=o.h;
+    if(ok){const r=toScreen(x,0,z);sx=r[0];sy=r[1];ok=r[2]<1&&sx>-80&&sx<W+80&&sy>-30&&sy<H+30}
+    if(ok&&o.dir){const k=distOf(S.zoom)*0.02,r2=toScreen(x+o.dir[0]*k,0,z+o.dir[1]*k);ang=Math.atan2(r2[1]-sy,r2[0]-sx)*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
+      const c=Math.abs(Math.cos(ang*D2R)),sn=Math.abs(Math.sin(ang*D2R));bw=o.w*c+o.h*sn;bh=o.w*sn+o.h*c}
+    if(ok){const bx=sx-bw/2,by=sy-bh/2;for(const b of placed){if(bx<b[0]+b[2]+6&&bx+bw+6>b[0]&&by<b[1]+b[3]+3&&by+bh+3>b[1]){ok=false;break}}if(ok)placed.push([bx,by,bw,bh])}
+    el.hidden=!ok;if(ok)el.style.transform=`translate(${sx-o.w/2}px,${sy-o.h/2}px)`+(ang?` rotate(${ang.toFixed(1)}deg)`:'')}
+  if(sel){const[sx,sy,sz]=toScreen(wx(sel.lon),1,wz(sel.lat));const r=interp(S.zoom,[[10,7],[13,11],[16,20]]);ring.hidden=sz>=1;
+    ring.style.cssText=`width:${2*r}px;height:${2*r}px;transform:translate(${sx-r}px,${sy-r}px)`}else ring.hidden=true;
+  if(HERE){const[hx,hy,hz]=toScreen(HERE[0],1,HERE[1]);hereEl.hidden=hz>=1;hereEl.style.transform=`translate(${hx-9}px,${hy-9}px)`}else hereEl.hidden=true;
+}
+const req=()=>{if(!raf)raf=requestAnimationFrame(render)};
+const reqStores=()=>{dirtyStores=true;req()};
+
+function counts(){let g=0,n=0,r=0;for(const p of P){const m=mark(p);if(m.s==='go')g++;if(m.s==='no')n++;if(m.r)r++}
+  $('nGo').textContent=g;$('nNo').textContent=n;$('nRate').textContent=r}
+counts();
+function refresh(){tipP=null;tip.style.display='none';counts();reqStores();if(sel)fillSheet(sel);if(!$('list').hidden)renderList()}
+refreshAll=refresh;
+
+/* ---- 城市：OSM 建築擠出成一整塊網格，道路、水、公園鋪在地面 ---- */
+const hcol=(h,i)=>{const ROOF=THEME.roof;const base=ROOF[(i*2654435761>>>0)%ROOF.length];
+  const st=[[0,base],[18,base],[40,THEME.st[0]],[90,THEME.st[1]]];
+  let a=st[0],b=st[st.length-1];for(let k=1;k<st.length;k++){if(h<=st[k][0]){a=st[k-1];b=st[k];break}}
+  const t=b[0]===a[0]?0:Math.min(1,Math.max(0,(h-a[0])/(b[0]-a[0])));return a[1].map((v,k)=>(v+(b[1][k]-v)*t)/255)};
+let cityData=null,flatG=null,ground=null;
+function clearCity(){for(const o of [city,flatG,ground]){if(!o)continue;scene.remove(o);o.traverse(x=>{if(x.geometry)x.geometry.dispose();if(x.material)x.material.dispose()})}city=flatG=ground=null}
+function buildCity(d){
+  clearCity();const T=THEME;
+  const[LON0,LAT0,Q]=d.o;
+  const line=a=>{const r=[];let x=0,y=0;for(let i=0;i+1<a.length;i+=2){x+=a[i];y+=a[i+1];r.push([wx(LON0+x/Q),wz(LAT0+y/Q)])}return r};
+  const unclose=r=>{if(r.length>1){const f=r[0],l=r[r.length-1];if(f[0]===l[0]&&f[1]===l[1])r=r.slice(0,-1)}return r};
+  const group=new THREE.Group();
+  /* 建築 */
+  const P3=[],C3=[];
+  d.b.forEach((a,i)=>{const rg=unclose(line(a.slice(1)));if(rg.length<3)return;
+    let h=a[0];if(!h){const s=Math.sin(i*12.9898+rg.length*78.233)*43758.5453;h=4+Math.round((s-Math.floor(s))*(i%9===0?24:10))}
+    const c=hcol(h,i),cb=c.map(v=>v*(T.night?0.45:0.62)),cr=c.map(v=>Math.min(1,T.night?v*1.25+0.03:v*1.06+0.04));
+    for(let j=0;j<rg.length;j++){const[x1,z1]=rg[j],[x2,z2]=rg[(j+1)%rg.length];
+      const ex=x2-x1,ez=z2-z1,ln=Math.hypot(ex,ez)||1,sh=0.6+0.4*Math.abs((-ez*0.6+ex*0.8)/ln);
+      const lit=T.night&&((i*7+j*13)%5===0),top=lit?[1.0,0.78,0.42].map(v=>v*(0.55+0.35*sh)):c.map(v=>v*(T.night?0.6+0.5*sh:0.55+0.4*sh)),bot=cb.map(v=>v*(T.night?0.5+0.3*sh:0.55+0.4*sh));
+      P3.push(x1,0,z1,x2,0,z2,x2,h,z2, x1,0,z1,x2,h,z2,x1,h,z1);
+      C3.push(...bot,...bot,...top,...bot,...top,...top)}
+    let tri;try{tri=THREE.ShapeUtils.triangulateShape(rg.map(([x,z])=>new THREE.Vector2(x,z)),[])}catch(e){tri=[]}
+    for(const t of tri)for(const k of t){P3.push(rg[k][0],h,rg[k][1]);C3.push(...cr)}});
+  const gb=new THREE.BufferGeometry();gb.setAttribute('position',new THREE.Float32BufferAttribute(P3,3));gb.setAttribute('color',new THREE.Float32BufferAttribute(C3,3));
+  const bm=new THREE.Mesh(gb,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  /* 平面多邊形 */
+  const flat=(arr,y,color)=>{const p=[];for(const a of arr){const rg=unclose(line(a));if(rg.length<3)continue;let tri;try{tri=THREE.ShapeUtils.triangulateShape(rg.map(([x,z])=>new THREE.Vector2(x,z)),[])}catch(e){continue}
+      for(const t of tri)for(const k of t)p.push(rg[k][0],y,rg[k][1])}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))};
+  /* 線條：寬度用公尺做成帶狀，再疊一條 1px 細線讓遠處也看得到 */
+  const ribbons=(arr,wOf,y,color,lc)=>{const p=[],l=[];for(const a of arr){const pts=line(a.slice(1)),w=wOf(a[0])/2;
+      for(let j=0;j+1<pts.length;j++){const[x1,z1]=pts[j],[x2,z2]=pts[j+1];const dx=x2-x1,dz=z2-z1,ln=Math.hypot(dx,dz)||1,nx=-dz/ln*w,nz=dx/ln*w;
+        p.push(x1+nx,y,z1+nz,x2+nx,y,z2+nz,x2-nx,y,z2-nz, x1+nx,y,z1+nz,x2-nx,y,z2-nz,x1-nx,y,z1-nz);l.push(x1,y+0.1,z1,x2,y+0.1,z2)}}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    const gl=new THREE.BufferGeometry();gl.setAttribute('position',new THREE.Float32BufferAttribute(l,3));
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}));
+    const s=new THREE.LineSegments(gl,new THREE.LineBasicMaterial({color:lc,transparent:true,opacity:0.8}));return[m,s]};
+  ground=new THREE.Mesh(new THREE.PlaneGeometry(160000,160000).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:T.ground}));
+  ground.position.y=-0.5;scene.add(ground);
+  flatG=new THREE.Group();
+  flatG.add(flat(d.p,0.1,T.park),flat(d.w,0.2,T.water));
+  flatG.add(...ribbons(d.l,k=>k===1?30:12,0.25,T.water,T.waterLine));
+  flatG.add(...ribbons(d.r,k=>[7,11,16,22][k]||7,0.3,T.road,T.roadLine));
+  scene.add(flatG);
+  group.add(bm);scene.add(group);city=group;
+}
+
+/* ---- 動畫 ---- */
+let anim=0;
+function animateTo(to,ms){cancelAnimationFrame(anim);const s={...S},t0=performance.now(),d=RM?1:ms;
+  const step=t=>{const u=Math.min(1,(t-t0)/d),e=1-(1-u)**3;for(const k in to)S[k]=s[k]+(to[k]-s[k])*e;clampS();req();if(u<1)anim=requestAnimationFrame(step)};anim=requestAnimationFrame(step)}
+function easeTo(lon,lat,z){animateTo({x:wx(lon),z:wz(lat),zoom:z},900)}
+const zoomNow=()=>S.zoom;
+function pick(sx,sy){let best=null,bd=18*18;for(let i=0;i<shown.length;i++){const[x,y,z]=toScreen(spos[i][0],1,spos[i][1]);if(z>=1)continue;const d=(x-sx)**2+(y-sy)**2;if(d<bd){bd=d;best=shown[i]}}return best}
+
+let is3d=true;
+function setMode(v){is3d=v;$('mode').textContent=v?'切換平面':'切換立體';$('mode').setAttribute('aria-pressed',String(!v));
+  animateTo(v?{pitch:52,bearing:-14}:{pitch:0,bearing:0},1200)}
+$('mode').onclick=()=>setMode(!is3d);
+
+/* ---- 操作：左鍵拖曳平移，右鍵（或 Ctrl/Shift＋拖曳）旋轉傾斜，滾輪縮放；觸控單指平移、雙指縮放旋轉、雙指上下傾斜 ---- */
+function zoomAt(sx,sy,dz){updateCam();const g=groundAt(sx,sy);S.zoom+=dz;clampS();updateCam();const g2=groundAt(sx,sy);
+  if(g&&g2){S.x+=g[0]-g2[0];S.z+=g[1]-g2[1];clampS()}req()}
+function bindInput(cv){
+  const ptr=new Map();let moved=0,rot=false,prev=null;
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('pointerdown',e=>{cancelAnimationFrame(anim);cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;
+    rot=e.pointerType==='mouse'&&(e.button===2||e.ctrlKey||e.shiftKey);prev=null;tip.style.display='none'});
+  cv.addEventListener('pointermove',e=>{
+    if(!ptr.has(e.pointerId)){if(!renderer)return;const p=pick(e.clientX,e.clientY);cv.style.cursor=p?'pointer':'grab';
+      if(p)showTip(p,e.clientX,e.clientY);else{tip.style.display='none';tipP=null}return}
+    const o=ptr.get(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);const dx=e.clientX-o[0],dy=e.clientY-o[1];
+    if(ptr.size===1){moved+=Math.abs(dx)+Math.abs(dy);
+      if(rot){S.bearing+=dx*0.3;S.pitch-=dy*0.25;clampS();req();return}
+      updateCam();const a=groundAt(o[0],o[1]),b=groundAt(e.clientX,e.clientY);if(a&&b){S.x+=a[0]-b[0];S.z+=a[1]-b[1];clampS()}req()}
+    else if(ptr.size===2){moved+=99;const[a,b]=[...ptr.values()];const cur={d:Math.hypot(a[0]-b[0],a[1]-b[1]),ang:Math.atan2(b[1]-a[1],b[0]-a[0]),mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2};
+      if(prev){const da=cur.ang-prev.ang;if(Math.abs(da)<1)S.bearing-=da/D2R;S.pitch-=(cur.my-prev.my)*0.25;clampS();if(prev.d>0)zoomAt(cur.mx,cur.my,Math.log2(cur.d/prev.d))}
+      prev=cur}});
+  const up=e=>{if(ptr.size===1&&moved<6&&renderer){const p=pick(e.clientX,e.clientY);if(p)open(p)}ptr.delete(e.pointerId);prev=null};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptr.delete(e.pointerId);prev=null});
+  cv.addEventListener('pointerleave',()=>{tip.style.display='none'});
+  cv.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(anim);zoomAt(e.clientX,e.clientY,-e.deltaY*(e.deltaMode?0.05:0.002))},{passive:false});
+  cv.addEventListener('dblclick',e=>zoomAt(e.clientX,e.clientY,1));
+}
+
+function size(){if(!renderer)return;DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;renderer.setPixelRatio(DPR);renderer.setSize(W,H);camera.aspect=W/H;req()}
+function boot(){
+  const host=$('map');
+  if(!window.THREE){note('3D 元件載入失敗，請重新整理');return}
+  try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){renderer=null;note('這台裝置的瀏覽器不支援 WebGL，無法顯示 3D 地圖');return}
+  host.appendChild(renderer.domElement);renderer.domElement.style.cssText='display:block;touch-action:none;cursor:grab';
+  scene=new THREE.Scene();scene.background=new THREE.Color(THEME.sky);scene.fog=new THREE.Fog(THEME.sky,1e4,4e4);
+  camera=new THREE.PerspectiveCamera(40,1,10,1e5);
+  const KP={0:0,5:1,4:2,3:3,1:4,2:5},ALL=[];
+  for(const[t,lo,la,tier,kind]of LM)ALL.push({t,lo,la,tier,kind});
+  for(const[t,lo,la,dx,dy,tier,kind]of LN)ALL.push({t,lo,la,tier,kind,dx,dy});
+  ALL.sort((a,b)=>a.tier-b.tier||KP[a.kind]-KP[b.kind]);
+  for(const a of ALL){const el=document.createElement('div');el.className='lm'+(['',' park',' road',' river',' temple',' market'][a.kind]);if(a.tier===0&&a.kind!==2&&a.kind!==3)el.classList.add('big');el.textContent=a.t;host.appendChild(el);
+    const o=[el,wx(a.lo),wz(a.la),LMZ[a.tier]];o.w=el.offsetWidth||60;o.h=el.offsetHeight||18;
+    if(a.dx!==undefined){const vx=wx(a.lo+a.dx)-wx(a.lo),vz=wz(a.la+a.dy)-wz(a.la),m=Math.hypot(vx,vz)||1;o.dir=[vx/m,vz/m]}
+    lmEls.push(o)}
+  host.appendChild(ring);host.appendChild(hereEl);
+  addEventListener('resize',size);size();bindInput(renderer.domElement);
+  fetch('city.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{cityData=d;buildCity(d);req();
+    setTimeout(()=>{if(is3d)animateTo({pitch:52,bearing:-14,zoom:S.zoom+0.35},2400)},300)
+  }).catch(e=>{note('城市建築載入失敗，只顯示店家');if(is3d)animateTo({pitch:45,bearing:-14},1500)});
+}
+let geoNoted=false;
+function startGeo(){try{if(!navigator.geolocation)return;
+  navigator.geolocation.watchPosition(pos=>{const la=pos.coords.latitude,lo=pos.coords.longitude;
+    const inside=la>=22.93&&la<=23.35&&lo>=120.10&&lo<=120.40;HERE=inside?[wx(lo),wz(la)]:null;req();
+    if(!inside&&!geoNoted){geoNoted=true;const km=Math.round(Math.hypot((la-23.0)*110.54,(lo-120.205)*101.8));
+      const n=document.createElement('div');n.className='geoNote';n.textContent='已取得你的位置，但你不在地圖範圍內（距台南市中心約 '+km+' 公里）';document.body.appendChild(n);setTimeout(()=>n.remove(),7000)}},
+    ()=>{HERE=null;req()},{enableHighAccuracy:true,maximumAge:30000,timeout:20000})}catch(e){}}
+
+
+let SL=['還沒評','不推','普通','還可以','好買','必去'];
+function selText(el){try{const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r)}catch(e){}}
+let sortBy='g',gAsc=false,nDesc=false,distSel='';const STROKE=new Intl.Collator('zh-Hant-u-co-stroke');
+function renderList(){
+  fillDists();
+  const qv=$('q').value.trim().toLowerCase();const L=P.filter(p=>visible(p)&&(!distSel||p.d===distSel)&&(!qv||p.n.toLowerCase().includes(qv)||(p.a&&p.a.toLowerCase().includes(qv))||(p.i&&p.i.toLowerCase().includes(qv))||(p.sub&&p.sub.includes(qv))));
+  const TO=Object.keys(MODE.types);if(sortBy==='g')L.sort((a,b)=>(gAsc?-1:1)*((TO.indexOf(a.t)-TO.indexOf(b.t))||STROKE.compare(a.sub||'',b.sub||''))||STROKE.compare(a.n,b.n));
+  else if(sortBy==='d')L.sort((a,b)=>STROKE.compare(a.d||'~',b.d||'~')||b.g-a.g);
+  else L.sort((a,b)=>nDesc?STROKE.compare(b.n,a.n):STROKE.compare(a.n,b.n));
+  $('listN').textContent='目前篩選：'+L.length+' 家'+(INFO?'':'（地址載入中…）');
+  const ol=$('listItems');ol.textContent='';const frag=document.createDocumentFragment();
+  for(const p of L){const m=mark(p),li=document.createElement('li'),b=document.createElement('button');
+    const h=document.createElement('div');h.className='li-h';const nb=document.createElement('b');const dot=document.createElement('span');dot.className='dot';
+    dot.style.background=m.s==='go'?'#0a7cff':m.s==='no'?'#a0968c':'rgb('+COL[p.t]+')';nb.append(dot,p.n);
+    const sm=document.createElement('small');sm.textContent=p.sub||'';sm.style.color=TC[p.t];if(m.r){const st=document.createElement('span');st.className='lst';st.textContent='★'.repeat(m.r);sm.append(' · ',st)}if(p.y&&p.y.length){const yy=document.createElement('span');yy.className='li-y';yy.textContent=' · ▶'+p.y.length;sm.append(yy)}h.append(nb,sm);
+    const ad=document.createElement('div');ad.className='li-a';ad.textContent=(p.a?'臺南市'+p.a:'')+(p.ap?'（依座標推估）':'');
+    const it=document.createElement('div');it.className='li-i';it.textContent=p.i||'';
+    if(p.ph!=null)b.append(phDiv('li-ph',p.ph));b.append(h,ad,it);b.onclick=()=>{easeTo(p.lon,p.lat,Math.max(zoomNow(),15.5));open(p);if(innerWidth<760)$('list').hidden=true};
+    li.append(b);frag.append(li)}
+  if(!L.length){const li=document.createElement('li');li.style.cssText='color:#586276;font-size:14px;padding:14px 8px';li.textContent=qv?'找不到符合「'+qv+'」的店家':'目前篩選沒有店家';frag.append(li)}
+  ol.append(frag);
+}
+$('listBtn').onclick=()=>{$('list').hidden=false;renderList();$('listClose').focus()};
+$('listClose').onclick=()=>{$('list').hidden=true;$('listBtn').focus()};
+function fillDists(){const s=$('distSel'),cnt={};for(const p of P)if(visible(p)&&p.d)cnt[p.d]=(cnt[p.d]||0)+1;
+  s.textContent='';s.add(new Option('全部區域',''));for(const d of Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]))s.add(new Option(d+' '+cnt[d],d));
+  if(distSel&&!cnt[distSel])s.add(new Option(distSel+' 0',distSel));s.value=distSel;s.classList.toggle('on',!!distSel)}
+function sortLabels(){const q=s=>$('sorts').querySelector('[data-s="'+s+'"]');
+  q('g').textContent='依分類 '+(gAsc?'↑':'↓');
+  q('n').textContent='依店名 '+(nDesc?'↓':'↑');
+  for(const c of $('sorts').querySelectorAll('.chip'))c.setAttribute('aria-pressed',c.dataset.s===sortBy)}
+$('distSel').addEventListener('change',e=>{distSel=e.target.value;renderList();$('listItems').scrollTop=0});
+$('sorts').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const s=b.dataset.s;
+  if(s==='g'&&sortBy==='g')gAsc=!gAsc;
+  if(s==='n'&&sortBy==='n')nDesc=!nDesc;
+  sortBy=s;
+  sortLabels();renderList();$('listItems').scrollTop=0});
+sortLabels();
+function fillSheet(p){
+  const m=mark(p);
+  $('sKind').textContent=TN[p.t]+(p.x?' · Google 地圖顯示暫停營業':'');$('sKind').style.color=TC[p.t];
+  $('sName').textContent=p.n;const ph=$('sPh');if(p.ph!=null){setPh(ph,p.ph);ph.hidden=false}else ph.hidden=true;
+  const sa=$('sAddr');sa.textContent='';
+  if(p.a){const t=document.createElement('span');t.className='t';t.textContent='臺南市'+p.a;sa.append(t);
+    if(p.ap){const s=document.createElement('small');s.textContent='依座標推估';sa.append(s)}
+    const cb=document.createElement('button');cb.className='copy';cb.textContent='複製';
+    cb.onclick=()=>{const done=()=>{cb.textContent='已複製'};try{navigator.clipboard.writeText('臺南市'+p.a).then(done,()=>selText(t))}catch(e){selText(t)}};sa.append(cb)}
+  else sa.textContent=INFO?'Google 地圖上對不到這家的地址，請點下方連結查看':'地址載入中…';
+  $('sIntro').textContent=p.i||'';$('sIntro').hidden=!p.i;
+  const sy=$('sYT');sy.textContent='';
+  if(p.y&&p.y.length){const h=document.createElement('h3');h.textContent='YouTube 上的介紹（'+p.y.length+'）';sy.append(h);
+    for(const[id,t]of p.y){const a=document.createElement('a');a.href='https://www.youtube.com/watch?v='+encodeURIComponent(id);a.target='_blank';a.rel='noopener';a.textContent=t;sy.append(a)}}
+  sy.hidden=!(p.y&&p.y.length);
+  const sf=$('sFacts');sf.innerHTML='';
+  for(const[k,v]of p.f||[]){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;
+    if(k==='網站'){const a=document.createElement('a');a.href=v;a.target='_blank';a.rel='noopener';a.textContent=v.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');dd.append(a)}else dd.textContent=v;sf.append(dt,dd)}
+  sf.hidden=!(p.f&&p.f.length);
+  $('sMap').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.n+' '+(p.a?'臺南市'+p.a.replace(/(附近|一帶)$/,''):p.lat.toFixed(5)+','+p.lon.toFixed(5)));
+  const sg=$('sG');sg.innerHTML='';
+  if(p.g){const t=document.createElement('span');t.textContent='Google 地圖';const b=document.createElement('b');b.textContent=p.g.toFixed(1);const s=document.createElement('span');s.className='gst';s.textContent='★★★★★';s.style.setProperty('--v',(p.g/5*100)+'%');s.setAttribute('aria-hidden','true');sg.append(t,b,s)}
+  sg.hidden=!p.g;
+  const st=$('sStars');st.innerHTML='';
+  for(let i=1;i<=5;i++){const b=document.createElement('button');b.textContent='★';b.className=i<=m.r?'on':'';b.setAttribute('aria-label',i+' 顆星');
+    b.onclick=()=>{const v=mark(p);setMark(p,{s:v.s,r:v.r===i?0:i});refresh()};st.appendChild(b)}
+  const l=document.createElement('span');l.className='lab';l.textContent=SL[m.r];st.appendChild(l);
+  $('bGo').setAttribute('aria-pressed',m.s==='go');$('bNo').setAttribute('aria-pressed',m.s==='no');
+}
+function open(p){
+  if(isPhone())setMin(true);sel=p;fillSheet(p);$('sheet').classList.add('open');req();
+}
+function close(){sel=null;$('sheet').classList.remove('open');req()}
+$('close').onclick=close;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(sel)close();else $('list').hidden=true}});
+$('bGo').onclick=()=>{if(!sel)return;const v=mark(sel);setMark(sel,{s:v.s==='go'?'':'go',r:v.r});refresh()};
+$('bNo').onclick=()=>{if(!sel)return;const v=mark(sel);setMark(sel,{s:v.s==='no'?'':'no',r:v.r});refresh()};
+$('bReset').onclick=()=>{if(!sel)return;setMark(sel,{s:'',r:0});refresh()};
+
+$('jump').addEventListener('change',e=>{const v=e.target.value;if(!v)return;const[lo,la,z]=v.split(',').map(Number);easeTo(lo,la,z);e.target.value=''});
+function chipLabels(){for(const c of $('chips').querySelectorAll('.chip')){const f=c.dataset.f;c.setAttribute('aria-pressed',f===filter);if(TN[f])c.textContent=TN[f]+(f===filter&&sub?'：'+sub:'')}}
+let menuEl=null;
+function closeMenu(){if(menuEl){menuEl.remove();menuEl=null;document.removeEventListener('pointerdown',outside,true)}}
+function outside(e){if(menuEl&&!menuEl.contains(e.target)&&!e.target.closest('.tchip'))closeMenu()}
+function openMenu(b){const t=b.dataset.f;closeMenu();const cnt={};let all=0;
+  for(const p of P)if(p.t===t){cnt[p.sub]=(cnt[p.sub]||0)+1;all++}
+  const m=document.createElement('div');m.id='submenu';m.setAttribute('role','menu');
+  const add=(label,val,n,cls)=>{const it=document.createElement('button');it.setAttribute('role','menuitemradio');it.setAttribute('aria-checked',filter===t&&sub===val);if(cls)it.className=cls;
+    const a=document.createElement('span');a.textContent=label;const s=document.createElement('small');s.textContent=n;it.append(a,s);
+    it.onclick=()=>{filter=t;sub=val;closeMenu();chipLabels();refresh();b.focus()};m.append(it)};
+  add('全部'+TN[t],'',all,'all');
+  for(const[name]of SUBS[t])if(cnt[name])add(name,name,cnt[name]);
+  if(cnt[OTHER[t]])add(OTHER[t],OTHER[t],cnt[OTHER[t]]);
+  document.body.append(m);menuEl=m;const r=b.getBoundingClientRect();
+  let x=r.left,y=r.bottom+6;const w=m.offsetWidth,h=m.offsetHeight;if(x+w>innerWidth-8)x=innerWidth-8-w;if(y+h>innerHeight-8)y=Math.max(8,r.top-h-6);
+  m.style.left=x+'px';m.style.top=y+'px';document.addEventListener('pointerdown',outside,true);(m.querySelector('[aria-checked=true]')||m.firstChild).focus()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menuEl){closeMenu()}});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
+  if(b.classList.contains('tchip')){if(menuEl){closeMenu();return}openMenu(b);return}
+  filter=b.dataset.f;sub='';closeMenu();chipLabels();refresh()});
+
+$('q').addEventListener('input',()=>{renderList();$('listItems').scrollTop=0});
+
+const R=h=>parseInt(h.slice(1),16);
+const THEMES={
+ fresh:{night:false,sky:R('#dff1e6'),ground:R('#eef3e8'),park:R('#b9e0a5'),water:R('#8fcbe8'),waterLine:R('#6fb6dc'),road:R('#ffffff'),roadLine:R('#c3cdbc'),no:[150,158,155],
+  roof:[[236,232,214],[214,234,206],[246,222,190],[208,226,236],[238,214,206],[230,238,222],[250,238,196],[220,230,214]],st:[[160,206,150],[110,170,200]],
+  vars:{sky:'#dff1e6',ink:'#15302a',mist:'#52675f',line:'rgba(20,60,45,.15)',panel:'rgba(255,255,255,.92)',soft:'rgba(20,60,45,.05)',cool:'#0b7a55',card:'#fff',ink2:'#24403a'},scheme:'light'},
+ spice:{night:false,sky:R('#f6e7c8'),ground:R('#f4ead6'),park:R('#d3d79f'),water:R('#a6c9d8'),waterLine:R('#86b3c8'),road:R('#fffaf0'),roadLine:R('#d8c39c'),no:[165,152,135],
+  roof:[[236,190,120],[222,150,96],[244,214,150],[210,132,90],[232,200,160],[200,160,110],[246,226,180],[216,170,120]],st:[[214,150,90],[170,120,90]],
+  vars:{sky:'#f6e7c8',ink:'#33210f',mist:'#7a6248',line:'rgba(90,55,20,.16)',panel:'rgba(255,251,242,.93)',soft:'rgba(90,55,20,.06)',cool:'#9a4a08',card:'#fff',ink2:'#45311d'},scheme:'light'},
+ day:{night:false,sky:R('#d4e9f7'),ground:R('#e8ebe0'),park:R('#b5dc9a'),water:R('#86c3ea'),waterLine:R('#6fb3df'),road:R('#ffffff'),roadLine:R('#c9c6b8'),no:[150,155,165],
+  roof:[[241,217,181],[232,183,150],[214,228,196],[201,219,233],[243,201,196],[236,226,208],[247,226,160],[222,206,232]],st:[[240,160,120],[110,160,220]],
+  vars:{sky:'#d4e9f7',ink:'#1d2533',mist:'#586276',line:'rgba(29,44,78,.14)',panel:'rgba(255,255,255,.9)',soft:'rgba(29,44,78,.05)',cool:'#1b67a8',card:'#fff',ink2:'#2c3546'},scheme:'light'},
+ night:{night:true,sky:R('#070b1a'),ground:R('#0c1124'),park:R('#10261c'),water:R('#0d2a4a'),waterLine:R('#2a5f99'),road:R('#3a3020'),roadLine:R('#c98a3a'),no:[110,116,140],
+  roof:[[38,46,84],[44,52,96],[34,42,76],[52,58,104],[40,50,92],[46,44,88],[36,48,86],[56,52,98]],st:[[70,78,140],[96,120,200]],
+  vars:{sky:'#070b1a',ink:'#eef0fa',mist:'#9aa3c2',line:'rgba(170,185,240,.16)',panel:'rgba(14,19,40,.86)',soft:'rgba(170,185,240,.07)',cool:'#8fb4ff',card:'#151b36',ink2:'#cfd4ea'},scheme:'dark'},
+ pastel:{night:false,sky:R('#f9e4e4'),ground:R('#f7efe8'),park:R('#c4e8cf'),water:R('#a9d6ee'),waterLine:R('#86bfe0'),road:R('#ffffff'),roadLine:R('#dcc4c8'),no:[160,150,158],
+  roof:[[250,214,224],[214,238,226],[226,218,244],[252,238,200],[252,224,206],[214,232,248],[244,226,236],[234,244,214]],st:[[236,180,206],[176,170,226]],
+  vars:{sky:'#f9e4e4',ink:'#3a2330',mist:'#7a6170',line:'rgba(90,40,60,.14)',panel:'rgba(255,251,250,.92)',soft:'rgba(90,40,60,.05)',cool:'#b0306a',card:'#fff',ink2:'#4a3540'},scheme:'light'},
+ warm:{night:false,sky:R('#f3e6d6'),ground:R('#f2e9dc'),park:R('#c9d9a8'),water:R('#9cc7e0'),waterLine:R('#7fb0d0'),road:R('#fffaf2'),roadLine:R('#d2bfa8'),no:[160,150,140],
+  roof:[[214,140,112],[226,170,130],[200,118,96],[236,206,170],[218,186,150],[190,128,104],[232,196,160],[210,160,128]],st:[[226,190,160],[200,186,176]],
+  vars:{sky:'#f3e6d6',ink:'#2e2118',mist:'#77665a',line:'rgba(80,50,30,.15)',panel:'rgba(255,252,247,.93)',soft:'rgba(80,50,30,.05)',cool:'#a33a1c',card:'#fff',ink2:'#3e3026'},scheme:'light'}};
+const MODES={"super": {"title": "台南超市地圖", "theme": "fresh", "good": "好買", "subs": true, "types": {"p": ["全聯", [0, 92, 230], "#0050c8"], "c": ["連鎖・在地超市", [255, 96, 0], "#c84a00"], "o": ["有機・天然", [20, 170, 60], "#0e7a34"]}, "credit": "超市 159 處"}, "market": {"title": "台南傳統市場地圖", "theme": "warm", "good": "好買", "subs": true, "types": {"m": ["傳統市場", [230, 30, 40], "#b8141c"], "h": ["黃昏・早市", [255, 150, 0], "#b36200"], "w": ["批發市場", [120, 60, 200], "#5a2ea0"], "f": ["生鮮專賣", [0, 150, 200], "#00739a"]}, "credit": "傳統市場、黃昏市場、批發市場與生鮮專賣 121 處"}, "mart": {"title": "台南量販賣場地圖", "theme": "day", "good": "好買", "subs": true, "types": {"a": ["美式賣場", [200, 16, 46], "#b0102a"], "e": ["歐式量販", [0, 84, 166], "#004a94"], "l": ["本土量販・百貨", [255, 170, 0], "#a06800"]}, "credit": "美式、歐式與本土量販賣場 20 處"}, "spice": {"title": "台南調味料地圖", "theme": "spice", "good": "好買", "subs": true, "types": {"s": ["南北貨・調味料行", [190, 70, 0], "#9a3a00"], "m": ["市場乾貨攤", [220, 30, 60], "#b0142e"], "i": ["進口調味", [0, 110, 200], "#005ca8"], "n": ["天然有機調味", [40, 160, 60], "#1c7a34"], "b": ["烘焙材料", [230, 0, 140], "#b0006c"]}, "credit": "南北貨、調味料、進口與天然調味、烘焙材料 39 處"}};
+function applyTheme(T){const changed=THEME!==T;THEME=T;const rs=document.documentElement.style;for(const[k,v]of Object.entries(T.vars))rs.setProperty('--'+k,v);
+  rs.setProperty('color-scheme',T.scheme);document.body.dataset.theme=T.night?'night':'day';
+  if(scene){scene.background.set(T.sky);scene.fog.color.set(T.sky)}if(changed&&cityData&&scene){buildCity(cityData);req()}}
+function modeUI(){
+  for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-selected',b.dataset.m===MK);
+  $('appTitle').textContent=MODE.title;$('creditMode').textContent=MODE.credit;SL[4]=MODE.good;
+  const tc=$('tchips');tc.textContent='';
+  if(MODE.yt){const b=document.createElement('button');b.className='chip ytchip';b.dataset.f='yt';b.textContent='▶ YouTube介紹';tc.append(b)}
+  for(const[k,v]of Object.entries(MODE.types)){const b=document.createElement('button');b.className='chip'+(MODE.subs?' tchip':'');b.dataset.f=k;b.textContent=v[0];if(MODE.subs)b.setAttribute('aria-haspopup','menu');tc.append(b)}
+  const lg=$('lgd');lg.textContent='';
+  for(const[k,v]of Object.entries(MODE.types)){const w=document.createElement('span');w.className='lgw';const s=document.createElement('span');s.className='legend';s.style.background='rgb('+v[1]+')';w.append(s);lg.append(w,' '+v[0].replace('・','').slice(0,4)+'　')}
+  chipLabels()}
+const cache={};
+async function getJSON(u){if(!cache[u])cache[u]=fetch(u).then(r=>{if(!r.ok)throw 0;return u.endsWith('.txt')?r.text():r.json()});return cache[u]}
+async function loadMode(m){
+  if(!MODES[m])m='super';if(m===MK)return;
+  MK=m;MODE=MODES[m];if(SUBSM[m]){for(const k in SUBS)delete SUBS[k];for(const k in OTHER)delete OTHER[k];Object.assign(SUBS,SUBSM[m][0]);Object.assign(OTHER,SUBSM[m][1])}PHB='m/'+m+'/ph/';
+  TN={};TC={};COL={no:THEMES[MODE.theme].no};for(const[k,v]of Object.entries(MODE.types)){TN[k]=v[0];COL[k]=v[1];TC[k]=v[2]}
+  filter='all';sub='';distSel='';closeMenu();close();$('list').hidden=true;
+  applyTheme(THEMES[MODE.theme]);modeUI();
+  if(location.hash.slice(1)!==m)try{history.replaceState(null,'','#'+m)}catch(e){}
+  P=[];INFO=false;M={};KEY='';refreshAll();
+  let raw;try{raw=await getJSON('m/'+m+'.json')}catch(e){note('店家資料載入失敗，請重新整理');return}
+  if(MK!==m)return;
+  P=raw.map((a,id)=>{const lat=+a[1],lon=+a[2];const p={id,n:a[0],lat,lon,t:a[3],sub:a[4]||OTHER[a[3]]||'',x:false,g:0,a:a[5]||'',ap:!!a[9],i:a[6]||'',f:Array.isArray(a[7])?a[7]:[],y:[],hr:a[8]||'',k:a[0]+'@'+lat.toFixed(4)+','+lon.toFixed(4)};
+    const mm=/^(\S{1,3}區)/.exec(p.a);p.d=mm?mm[1]:'';return p});
+  VALID=new Set(P.map(p=>p.k));INFO=true;KEY='tn-buy-'+m;loadLocal();refreshAll();connectCloud();
+}
+const hudEl=$('hud'),isPhone=()=>innerWidth<760;
+function setMin(v){hudEl.classList.toggle('min',v);$('hudTog').setAttribute('aria-expanded',String(!v));$('hudTog').textContent=v?'篩選 ▾':'收合 ▴'}
+$('hudTog').onclick=()=>setMin(!hudEl.classList.contains('min'));
+$('map').addEventListener('pointerdown',()=>{if(isPhone()&&!hudEl.classList.contains('min'))setMin(true)});
+if(isPhone())setMin(true);
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)loadMode(b.dataset.m)});
+$('tabs').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const bs=[...$('tabs').querySelectorAll('button')];let i=bs.findIndex(b=>b.dataset.m===MK);i=(i+(e.key==='ArrowRight'?1:bs.length-1))%bs.length;bs[i].focus();loadMode(bs[i].dataset.m)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(MODES[h]&&h!==MK)loadMode(h)});
+{const h=location.hash.slice(1);const m0=MODES[h]?h:'super';THEME=THEMES[MODES[m0].theme];startGeo();boot();loadMode(m0)}
+}
+</script>
+
+
+</body></html>
