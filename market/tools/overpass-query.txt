@@ -1,0 +1,7 @@
+[out:json][timeout:120];
+(
+ nwr["shop"~"^(supermarket|wholesale|department_store|mall|greengrocer|butcher|seafood|spices|deli|health_food|frozen_food|pastry|farm|dairy|cheese|wine|alcohol|food|grocery|general|variety_store|convenience|rice|tea|coffee|nuts|confectionery|bakery)$"](22.93,120.10,23.35,120.40);
+ nwr["amenity"="marketplace"](22.93,120.10,23.35,120.40);
+ nwr["name"~"市場|南北貨|雜貨|食品行|調味|香料|烘焙材料|超市|量販|好市多|Costco|全聯|家樂福|大潤發|愛買|美廉社|楓康|頂好|喜互惠|聖德科斯|city.?super|Jasons|LOPIA|IKEA|大買家|食材"](22.93,120.10,23.35,120.40);
+);
+out center tags;
